@@ -1,0 +1,80 @@
+// Same six rows and COST as the mini program. Never serialize inventory, names or locks.
+function encodeLineup(board,budget){
+  const rows=board.map(slot=>[slot.id||0,+!!slot.grand,
+    ...['normal','extra'].map(f=>slot[f]?Number(slot[f].split('-')[0]):0)].join('.'));
+  return [...rows,budget].join('_');
+}
+function decodeLineup(value,people,cards){
+  if(!value || value.length>320 || !/^(?:\d+\.[01]\.\d+\.\d+_){6}\d+$/.test(value))return;
+  const rows=value.split('_'),budget=Number(rows.pop());
+  if(!Number.isSafeInteger(budget))return;
+  const seen=new Set(),used=new Set(),board=[];
+  for(const [i,row] of rows.entries()){
+    const [id,grand,normal,extra]=row.split('.').map(Number);
+    if(id && (i===5 || seen.has(id) || !people.has(id)))return;
+    if(!grand && extra || !id && i!==5 && normal)return;
+    if(id)seen.add(id);
+    if(i===5)used.clear();
+    const slot={id:id||null,locked:false,grand:!!grand,normal:null,extra:null};
+    for(const [field,card] of [['normal',normal],['extra',extra]]){
+      if(!card)continue;
+      if(!cards.has(card) || used.has(card))return;
+      used.add(card);
+      slot[field]=card+'-1';
+    }
+    board.push(slot);
+  }
+  if(seen.size)return {board,budget};
+}
+function enableSharing(){
+  $('shareTeam').onclick=()=>{
+    if(!$('budget').reportValidity())return;
+    const url=new URL(location.href);
+    url.search='';
+    url.hash='lineup='+encodeLineup(board,Number($('budget').value));
+    $('shareUrl').value=url.href;
+    $('shareStatus').textContent='';
+    $('shareDialog').showModal();
+  };
+  $('shareUrl').onclick=()=>$('shareUrl').select();
+  $('copyUrl').onclick=async()=>{
+    const input=$('shareUrl');
+    try{
+      await navigator.clipboard.writeText(input.value);
+      $('shareStatus').textContent='链接已复制';
+    }catch{
+      input.focus();input.select();
+      $('shareStatus').textContent='请手动复制已选链接';
+    }
+  };
+  function receive(){
+    const url=new URL(location.href),hash=new URLSearchParams(url.hash.slice(1));
+    const value=hash.get('lineup')??url.searchParams.get('lineup');
+    if(value===null)return;
+    if(hash.has('lineup'))url.hash='';
+    url.searchParams.delete('lineup');
+    history.replaceState(null,'',url);
+    const people=new Map(catalog.servants.map(s=>[s.id,s.name]));
+    const team=decodeLineup(value,people,equipmentIndex);
+    if(!team){$('notice').textContent='阵容链接无效或包含未知条目。';return}
+    const own=team.board.slice(0,5);
+    const names=own.filter(s=>s.id).map(s=>people.get(s.id)).join('、');
+    if(!confirm('保存分享阵容？\n'+names+'\nCOST 上限 '+team.budget+'。将新建一支队伍，并把所用从者和自有礼装设为持有且参与计算。'))return;
+    for(const s of own){
+      if(s.id)setStatus('servants',s.id,'use');
+      for(const f of ['normal','extra'])if(s[f])setStatus('equipment',Number(s[f].split('-')[0]),'use');
+    }
+    save();
+    const id=crypto.randomUUID(),namesTaken=new Set(Object.values(library.teams).map(t=>t.name));
+    let n=1;
+    while(namesTaken.has('分享阵容 '+n))n++;
+    library.teams[id]={...team,name:'分享阵容 '+n};
+    boards[id]=team.board;
+    selectTeam(id);view(false);
+    $('notice').textContent='已另存为「'+profile().name+'」。';
+  }
+  window.addEventListener('hashchange',receive);
+  receive();
+}
+if(typeof module!=='undefined')module.exports={encodeLineup,decodeLineup};
+else enableSharing();

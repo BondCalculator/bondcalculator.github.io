@@ -1,0 +1,183 @@
+const $=id=>document.getElementById(id);
+const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const classNames={saber:'剑',archer:'弓',lancer:'枪',rider:'骑',caster:'术',assassin:'杀',berserker:'狂',ruler:'裁',avenger:'仇',alterEgo:'他',moonCancer:'月',foreigner:'降',pretender:'伪',shielder:'盾',beast:'兽'};
+const classKey=cls=>['beastEresh','unBeastOlgaMarie'].includes(cls)?'beast':cls;
+function classLabel(cls){
+  const key=classKey(cls);
+  return classNames[key]?classNames[key]+'：'+key[0].toUpperCase()+key.slice(1).toLowerCase():cls;
+}
+const classKeys=[...new Set(catalog.servants.map(s=>classKey(s.cls)))];
+const statusLabels={'':'未持有',use:'持有 · 参与计算',skip:'持有 · 不参与计算'};
+const symbols={
+ share:'M15 5a3 3 0 1 0 6 0 3 3 0 1 0-6 0M3 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0M15 19a3 3 0 1 0 6 0 3 3 0 1 0-6 0M9 11l6-5M9 13l6 5',
+ party:'M15 20v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2M12 7a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0M16 4a3.5 3.5 0 0 1 0 7m1 2a5 5 0 0 1 5 5v2',
+ book:'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5Q17 3 12 6v14',
+ archive:'M3 4h18v5H3zM5 9v11h14V9m-9 4h4',
+ right:'m9 6 6 6-6 6', down:'m6 9 6 6 6-6',
+ edit:'m4 16 12-12q1-1 2 0l2 2q1 1 0 2L8 20l-5 1zM14 6l4 4M13 20h8',
+ plus:'M5 12h14M12 5v14',close:'m5 5 14 14M5 19 19 5',
+ ban:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0M6 6l12 12',
+ magic:'m10 3 2.4 7 6.6 2-6.6 2.4L10 21l-2.3-6.6L1 12l6.7-2ZM19 2v6m-3-3h6m-3 12v4m-2-2h4',
+ gem:'M2 9 7 3h10l5 6-10 12zM2 9h20M12 3 8 9l4 12 4-12Z',
+ check:'m4 12 5 5L20 6',
+ info:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 11v5m0-9v.4',
+ download:'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',
+ upload:'M12 15V3m-5 5 5-5 5 5M4 15v5h16v-5',
+ card:'M5 2h14v20H5zM12 7l3 5-3 5-3-5Z',
+ crown:'m4 16-2-10 6 5 4-8 4 8 6-5-2 10ZM5 20h14',
+ unlock:'M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0m-4 8v2',
+ lock:'M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0v3m-4 5v2',
+};
+function icon(name){
+  return '<svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="'+symbols[name]+'"/></svg>';
+}
+for(const node of document.querySelectorAll('[data-icon]'))node.outerHTML=icon(node.dataset.icon);
+for(const button of document.querySelectorAll('[data-close]'))button.onclick=()=>button.closest('dialog').close();
+$('files').onclick=()=>$('archives').showModal();
+$('openStock').onclick=$('addStock').onclick=()=>view(true);
+function faceImage(item){
+  const src=item.cls?'portraits/'+item.no+'.jpg':item.face;
+  const fallback=item.cls?' data-fallback="'+esc(item.face)+'"':'';
+  return '<img class="face" loading="lazy" alt="" src="'+esc(src)+'"'+fallback+'>';
+}
+document.addEventListener('error',e=>{
+  const img=e.target;
+  if(!img.matches?.('img.face'))return;
+  if(img.dataset.fallback){
+    const url=img.dataset.fallback;
+    delete img.dataset.fallback;
+    img.src=url;
+  }else img.classList.add('missing');
+},true);
+function stockCount(){
+  const data=inputTeam();
+  const count='可用从者 '+data.servants.length+' 骑　·　礼装 '+data.cards.length+' 张';
+  $('stockCount').textContent=data.servants.length?count:'前往图鉴添加从者和礼装';
+  $('owned').textContent=count;
+}
+const storageKey='fgo-bond.inventory.v1';
+let saved={};
+try {saved=JSON.parse(localStorage.getItem(storageKey))||{}} catch {}
+const inventory={servants:{},equipment:{},...saved};
+// Older versions wrote a blank inventory on first visit. Seed it only once.
+if(!inventory.initialized && !Object.keys(inventory.servants).length && !Object.keys(inventory.equipment).length){
+  for(const s of catalog.servants)inventory.servants[s.id]='use';
+  for(const c of permanentEquipment)inventory.equipment[c.id]={status:'use'};
+}
+inventory.initialized=true;
+function writeLocal(key,value){
+  try {localStorage.setItem(key,JSON.stringify(value))}
+  catch {
+    $('saveStatus').textContent='本机保存失败，请导出存档';
+    $('saveStatus').classList.add('danger');
+  }
+}
+function save(){writeLocal(storageKey,inventory)}
+function statusOf(kind,id){
+  return (kind==='servants'?inventory.servants[id]:inventory.equipment[id]?.status)||'';
+}
+function setStatus(kind,id,value){
+  if(!value)delete inventory[kind][id];
+  else inventory[kind][id]=kind==='equipment'?{status:value}:value;
+}
+// The old catalog-level requirement is now a team-only lock.
+for(const [id,status] of Object.entries(inventory.servants)){
+  if(status==='must')inventory.servants[id]='use';
+  if(status==='skip' && inventory.beforeExclude?.[id]===null)delete inventory.servants[id];
+}
+delete inventory.beforeExclude;
+const normalized={};
+const priority={skip:1,use:2};
+for(const [id,value] of Object.entries(inventory.equipment)){
+  const canonical=equipmentAliases.get(Number(id))??Number(id);
+  if(!equipmentIndex.has(canonical))continue;
+  const old=Array.isArray(value)?(value.some(n=>n>0)?'use':null):value?.status;
+  const status=old==='must'?'use':old;
+  if(priority[status]>(priority[normalized[canonical]?.status]||0))normalized[canonical]={status};
+}
+inventory.equipment=normalized;
+let page=0, filtered=[],worker;
+const workerURL=URL.createObjectURL(new Blob([rankTeams.toString(),matches.toString(),optimize.toString(),recommendSupport.toString(),tiedTeams.toString(),'let suggestions;onmessage=e=>{if(e.data)suggestions=tiedTeams(e.data,true);postMessage(suggestions.next())}'],{type:'text/javascript'}));
+function inputTeam(){
+  const servants=catalog.servants.filter(s=>inventory.servants[s.id]==='use');
+  const cards=borrowable.filter(c=>inventory.equipment[c.id]?.status==='use').map(c=>({...c,count:1}));
+  return {servants,cards};
+}
+function view(stock){
+  $('planner').hidden=stock;$('inventory').hidden=!stock;
+  for(const [id,on] of [['stock',stock],['home',!stock]]){if(on)$(id).setAttribute('aria-current','page');else $(id).removeAttribute('aria-current')}
+  cancelFill();
+  window.scrollTo(0,0);
+  if(stock)renderList();else renderBoard()
+}
+function matchesStatus(status,filter){
+  if(filter==='持有')return !!status;
+  if(filter==='未持有')return !status;
+  if(filter==='参与计算')return status==='use';
+  if(filter==='不参与计算')return status==='skip';
+  return true;
+}
+const pageSize=24;
+function dialogPage(id,rows,current,turn){
+  const pager=$(id);
+  if(!pager.children.length)pager.append($('paging').content.cloneNode(true));
+  const [prev,count,next]=pager.children;
+  const total=Math.max(1,Math.ceil(rows.length/pageSize));
+  pager.hidden=total===1;
+  count.textContent=(current+1)+' / '+total;
+  prev.disabled=current===0;
+  next.disabled=current+1>=total;
+  prev.onclick=()=>turn(current-1);
+  next.onclick=()=>turn(current+1);
+  return rows.slice(current*pageSize,(current+1)*pageSize);
+}
+function modes(){
+ const ce=$('kind').value==='equipment';
+ $('show').innerHTML=['全部','持有','未持有','参与计算','不参与计算'].map(x=>'<option>'+x+'</option>').join('');
+ $('query').value=$('rarity').value=$('cls').value='';
+ $('clsLabel').hidden=ce;page=0;renderList();
+}
+function renderList(){
+ const kind=$('kind').value,ce=kind==='equipment',q=$('query').value.trim().toLowerCase(),mode=$('show').value;
+ filtered=(ce?permanentEquipment:catalog.servants).filter(x=>{
+   if(q&&!x.name.toLowerCase().includes(q)&&String(x.no)!==q)return false;
+   if($('rarity').value && x.rarity!==Number($('rarity').value))return false;
+   if(!ce && $('cls').value && classKey(x.cls)!==$('cls').value)return false;
+   return matchesStatus(statusOf(kind,x.id),mode);
+ });
+ stockCount();
+ const size=pageSize,total=Math.max(1,Math.ceil(filtered.length/size));page=Math.min(page,total-1);
+ $('quantity').textContent='筛选结果 '+filtered.length+' 项';$('pages').textContent=(page+1)+' / '+total;
+ $('previous').disabled=!page;$('next').disabled=page+1>=total;
+ $('list').innerHTML=filtered.slice(page*size,(page+1)*size).map(x=>{
+ const status=statusOf(kind,x.id);
+ const edit='<select aria-label="'+esc(x.name)+'状态">'+Object.entries(statusLabels).map(([v,n])=>'<option value="'+v+'" '+(status===v?'selected':'')+'>'+n+'</option>').join('')+'</select>';
+ return '<article class="entry" data-state="'+esc(status||'')+'" data-id="'+x.id+'">'+faceImage(x)+'<div><strong>'+esc(x.name)+'</strong><div class="sub">No.'+x.no+' · '+(classLabel(x.cls)||'礼装')+' · '+x.rarity+'★ · '+x.cost+' COST</div></div><div class="edit">'+edit+'</div>'+(ce&&x.versions.some(v=>v.length)?'<details style="grid-column:1/-1"><summary>羁绊效果</summary>'+[x.versions[1]].map(v=>'<p>满破 · '+v.map(r=>esc(r.detail)+(r.event?'（常规配队按 0 计算）':'')).join('、')+'</p>').join('')+'</details>':'')+'</article>';
+ }).join('')||'<p>没有匹配条目，请调整筛选条件。</p>';
+}
+$('list').onchange=e=>{
+ const kind=$('kind').value,id=e.target.closest('.entry').dataset.id;
+ setStatus(kind,id,e.target.value);
+ saveInventoryChanges();renderList();
+ $('list').querySelector('[data-id="'+id+'"] select')?.focus({preventScroll:true});
+};
+function turnPage(delta){
+ page+=delta;
+ renderList();
+ const first=$('list').firstElementChild;
+ first.scrollIntoView({block:'start'});
+ first.querySelector('select')?.focus({preventScroll:true});
+}
+$('previous').onclick=()=>turnPage(-1);
+$('next').onclick=()=>turnPage(1);
+$('stock').onclick=()=>view(true);$('home').onclick=()=>view(false);
+$('use').onclick=()=>view(false);
+$('kind').onchange=modes;
+for(const id of ['query','rarity','cls','show'])$(id).oninput=()=>{page=0;renderList()};
+for(const cls of classKeys)$('cls').add(new Option(classLabel(cls),cls));
+for(let i=0;i<=5;i++)$('rarity').add(new Option(i+' 星',String(i)));
+$('meta').textContent='国服图鉴 · '+catalog.servants.length+' 骑从者 / '+permanentEquipment.length+' 张常驻羁绊礼装 · 快照 '+catalog.date+' · 数据 Atlas Academy · 从者头像 Mooncell';
+$('clear').onclick=()=>{for(const id of ['cls','rarity','query'])$(id).value='';$('show').value='全部';page=0;renderList()};
+initializeEditor();
+modes();
+renderBoard();

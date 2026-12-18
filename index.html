@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0b1225">
+  <title>羁绊工坊 · FGO 羁绊配队计算器</title>
+  <link rel="icon" href="crystal.svg">
+  <link rel="stylesheet" href="style.css?v=sky-7">
+</head>
+<body>
+<header>
+  <div class="wrap top">
+    <div class="brand"><img src="crystal.svg" alt="">羁绊工坊 <small>FGO</small></div>
+    <nav aria-label="主导航">
+      <button id="home" aria-current="page"><i data-icon="party"></i>配队计算</button>
+      <button id="stock"><i data-icon="book"></i>我的图鉴</button>
+    </nav>
+    <button id="files" aria-label="存档管理"><i data-icon="archive"></i><span>存档管理</span></button>
+  </div>
+</header>
+<main class="wrap">
+  <section id="planner">
+    <div class="hero">
+      <div>
+        <h1>羁绊配队计算器</h1>
+        <button id="openStock" class="link"><i data-icon="book"></i><span id="stockCount"></span><i data-icon="right"></i></button>
+      </div>
+      <div class="summary" aria-live="polite">
+        <div class="bonus">
+          <div><i data-icon="gem"></i>羁绊总加成</div>
+          <strong id="total"></strong>
+        </div>
+        <div id="cost">
+          <div>COST <span id="costText"></span></div>
+          <div class="meter"><div id="meterFill"></div></div>
+        </div>
+      </div>
+    </div>
+    <div class="controls team-toolbar">
+      <div class="team-picker">
+        <label for="source">当前队伍</label>
+        <div>
+          <select id="source"></select>
+          <button id="editTeam" title="管理队伍" aria-label="管理队伍"><i data-icon="edit"></i></button>
+          <button id="newTeam" title="新建队伍" aria-label="新建队伍"><i data-icon="plus"></i></button>
+        </div>
+      </div>
+      <label>冠位战职阶<select id="teamClass"><option value="">不限职阶</option></select></label>
+      <label>COST 上限<input id="budget" type="number" autocomplete="off" min="0" step="1" value="117" required inputmode="numeric"></label>
+      <label>推荐礼装<select id="slots"><option value="auto">按预算择优</option><option value="full">带满所有礼装位</option></select></label>
+      <button class="primary" id="solve"><i data-icon="magic"></i><span>推荐填充阵容</span></button>
+    </div>
+    <div id="feedback"><span role="status" id="notice"></span><button id="addStock" class="link" hidden>去图鉴添加 →</button></div>
+    <div class="lineup bar">
+      <h2>当前阵容</h2><span id="memberCount"></span>
+      <button id="shareTeam" title="分享当前阵容" aria-label="分享当前阵容"><i data-icon="share"></i><span>分享阵容</span></button>
+      <button id="editBans"><i data-icon="ban"></i>禁用从者 <span id="banCount"></span></button>
+    </div>
+    <div id="banned"></div>
+    <div id="moveHint" hidden><span role="status"></span><button class="link">取消换位</button></div>
+    <div id="result"></div>
+    <p class="hint"><i data-icon="info"></i>点击头像或礼装可更换，拖动或长按后点选目标，可整组换位或单独交换礼装。勾选「必带」可固定从者位置。</p>
+    <section id="alternatives" hidden>
+      <h2>同加成配队</h2>
+      <div id="variants"></div>
+      <button id="moreTeams">继续查找</button>
+    </section>
+  </section>
+  <section id="inventory" hidden>
+    <div class="hero">
+      <div><h1>我的图鉴</h1><div id="owned"></div></div>
+      <button class="primary" id="use"><i data-icon="party"></i>返回配队</button>
+    </div>
+    <div class="controls catalog-toolbar">
+      <label>类别<select id="kind"><option value="servants">从者</option><option value="equipment">概念礼装</option></select></label>
+      <label>搜索<input id="query" type="search" placeholder="名称或图鉴编号"></label>
+      <label id="clsLabel">职阶<select id="cls"><option value="">全部职阶</option></select></label>
+      <label>星级<select id="rarity"><option value="">全部星级</option></select></label>
+      <label>状态<select id="show"></select></label>
+    </div>
+    <div class="bar filters">
+      <span id="quantity" role="status"></span>
+      <button id="clear" class="link">清除筛选</button>
+      <div class="batch-actions">
+        <button id="batchExclude"><i data-icon="ban"></i>批量禁用</button>
+        <button id="batch"><i data-icon="check"></i>批量持有</button>
+      </div>
+    </div>
+    <div id="list"></div>
+    <div class="bar pages"><button id="previous">上一页</button><span id="pages" aria-live="polite"></span><button id="next">下一页</button></div>
+  </section>
+  <footer><span id="meta"></span><span id="saveStatus"><i data-icon="check"></i>自动保存在本机</span></footer>
+</main>
+<dialog id="shareDialog" aria-labelledby="shareTitle">
+  <div class="dialog-head"><h2 id="shareTitle">分享当前阵容</h2><button data-close aria-label="关闭"><i data-icon="close"></i></button></div>
+  <p>链接仅包含从者、礼装、冠位和 COST 上限。打开链接后可另存为新队伍。</p>
+  <input id="shareUrl" aria-label="阵容链接" readonly>
+  <div class="bar"><span id="shareStatus" role="status"></span><button id="copyUrl" class="primary">复制链接</button></div>
+</dialog>
+<template id="paging">
+  <button type="button">上一页</button><span aria-live="polite"></span><button type="button">下一页</button>
+</template>
+<dialog id="banDialog" aria-labelledby="banTitle">
+  <form id="banForm">
+    <div class="dialog-head"><h2 id="banTitle">禁用从者</h2><button type="button" data-close aria-label="关闭"><i data-icon="close"></i></button></div>
+    <p id="banItem"></p>
+    <label><input name="reason" type="radio" value="skip" checked>持有 · 不参与计算</label>
+    <label><input name="reason" type="radio" value="">未持有</label>
+    <div class="bar"><button type="button" data-close>取消</button><button class="primary">确认禁用</button></div>
+  </form>
+</dialog>
+<dialog id="batchDialog" aria-labelledby="batchTitle" aria-describedby="batchHint">
+  <div class="dialog-head"><h2 id="batchTitle"></h2><button data-close aria-label="关闭批量编辑"><i data-icon="close"></i></button></div>
+  <div id="banModes" role="group" aria-label="禁用方式">
+    <button id="skipMode">不参与计算</button>
+    <button id="missingMode">未持有</button>
+  </div>
+  <p id="batchHint" class="sub"></p>
+  <div class="controls">
+    <input id="batchQuery" type="search" placeholder="名称或编号" aria-label="搜索名称或图鉴编号">
+    <select id="batchClass" aria-label="筛选职阶"></select>
+    <select id="batchRarity" aria-label="筛选星级"></select>
+    <select id="batchStatus" aria-label="筛选持有状态"></select>
+  </div>
+  <div class="bar batch-tools">
+    <label><input type="checkbox" id="batchAll"><span id="batchMatches"></span></label>
+    <button id="batchReset" class="link">清除筛选</button>
+    <label><input type="checkbox" id="changesOnly">只看改动</label>
+  </div>
+  <div id="batchList"></div>
+  <div class="dialog-pages" id="batchPages"></div>
+  <div class="bar batch-footer">
+    <span id="batchCount" role="status"></span>
+    <button data-close>取消</button>
+    <button id="batchSave" class="primary" disabled>保存修改</button>
+  </div>
+</dialog>
+<dialog id="picker" aria-labelledby="pickTitle">
+  <div class="dialog-head"><h2 id="pickTitle"></h2><button data-close aria-label="关闭选择窗口"><i data-icon="close"></i></button></div>
+  <div class="controls">
+    <label>搜索<input id="findItem" type="search" placeholder="名称或编号" autofocus></label>
+    <label id="pickClassLabel">职阶<select id="pickClass"></select></label>
+    <label>星级<select id="pickStars"></select></label>
+  </div>
+  <div class="bar"><span id="pickCount"></span><button id="removeItem">卸下</button></div>
+  <div id="pickScroll"><div id="choices"></div></div>
+  <div class="dialog-pages" id="pickPages"></div>
+</dialog>
+<dialog id="teamDialog" aria-labelledby="teamTitle">
+  <form id="teamForm">
+    <div class="dialog-head"><h2 id="teamTitle"></h2><button type="button" data-close aria-label="关闭"><i data-icon="close"></i></button></div>
+    <label>队伍名称<input id="teamName" required maxlength="40" autocomplete="off" autofocus></label>
+    <div class="bar"><button type="button" class="danger" id="deleteTeam">删除队伍</button><button type="button" id="copyTeam">复制队伍</button><button class="primary" id="saveTeam">保存</button></div>
+  </form>
+</dialog>
+<dialog id="archives" aria-labelledby="fileTitle">
+  <div class="dialog-head"><h2 id="fileTitle">存档管理</h2><button data-close aria-label="关闭"><i data-icon="close"></i></button></div>
+  <p>图鉴和队伍保存在当前浏览器中。换设备前请导出存档，导入会替换当前图鉴和全部队伍。</p>
+  <div class="bar"><button id="backup" class="primary"><i data-icon="download"></i>导出存档</button><button id="restore"><i data-icon="upload"></i>导入存档</button><input id="saveFile" type="file" accept=".json" hidden></div>
+</dialog>
+<script src="catalog.js?v=initial-traits"></script>
+<script src="solver.js?v=sky-5"></script>
+<script src="formation.js?v=sky-7"></script>
+<script src="app.js?v=sky-7"></script>
+<script src="batch.js?v=4"></script>
+<script src="backup.js?v=2"></script>
+<script src="share.js?v=1"></script>
+</body>
+</html>

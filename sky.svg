@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 460" fill="none">
+ <defs>
+  <radialGradient id="a"><stop stop-color="#4599ff" stop-opacity=".48"/><stop offset="1" stop-color="#2856b7" stop-opacity="0"/></radialGradient>
+  <linearGradient id="b"><stop stop-color="white"/><stop offset=".15" stop-color="#84deff"/><stop offset="1" stop-color="#6075ff" stop-opacity="0"/></linearGradient>
+  <pattern id="sky" width="319" height="227" patternUnits="userSpaceOnUse">
+    <path stroke="#b7dfff" stroke-linecap="round" opacity=".65" d="M7 45h0m124 36h0M18 167h0M40 25h0M47 189h0M277 31h0M312 14h0M88 99h0M210 90h0M209 210h0M181 178h0M278 180h0M111 133h0M249 70h0M130 143h0M66 22h0M291 94h0M66 133h0M56 98h0M66 156h0M233 103h0"/>
+    <path stroke="#a0baff" stroke-width="2" stroke-linecap="round" opacity=".55" d="M86 20h0M270 158h0M104 171h0M284 71h0M199 56h0M24 134h0"/>
+  </pattern>
+  <g id="star">
+    <circle r="22" fill="url(#a)"/>
+    <path d="M0-9 1-1 8 0 1 1 0 9-1 1-8 0-1-1Z" fill="#e0f4ff"/>
+  </g>
+  <g id="meteor">
+    <ellipse rx="115" ry="9" cx="74" fill="url(#a)" opacity=".6"/>
+    <path fill="url(#b)" d="M0 0 15-1.8 335 0 12 1Z"/>
+    <use href="#star"/>
+  </g>
+ </defs>
+ <ellipse cx="773" cy="132" rx="563" ry="169" fill="url(#a)" transform="rotate(-17 773 132)"/>
+ <ellipse cx="1602" cy="145" rx="255" ry="270" fill="url(#a)" opacity=".55"/>
+ <path fill="url(#sky)" d="M0 0H1600V460H0Z"/>
+ <g stroke="#82b6ff" stroke-width=".8" opacity=".4">
+  <path d="M-20 195 85 101 127 119 167 64 128 13 85 101M127 119 227 169M439 33 508 83 585 51 673 79 755 20 717-5M673 79 688 131 585 51M1396 11 1508 43 1544 99 1600 75 1508 43 1467-4"/>
+  <g transform="rotate(-12 800 180)" opacity=".5">
+   <ellipse cx="800" cy="180" rx="920" ry="99"/><ellipse cx="800" cy="180" rx="960" ry="114" stroke-dasharray="3 7"/>
+  </g>
+ </g>
+ <use href="#star" x="85" y="101"/><use href="#star" x="127" y="119"/><use href="#star" x="167" y="64"/>
+ <use href="#star" x="508" y="83"/><use href="#star" x="585" y="51"/><use href="#star" x="673" y="79"/><use href="#star" x="755" y="20"/>
+ <use href="#star" x="1508" y="43"/><use href="#star" x="1544" y="99"/>
+ <use href="#meteor" transform="translate(681 134) rotate(-22)"/>
+ <use href="#meteor" transform="translate(824 116) rotate(-22) scale(.53)"/>
+ <use href="#meteor" transform="translate(556 58) rotate(-22) scale(.36)"/>
+ <use href="#meteor" transform="translate(1252 148) rotate(-22) scale(.45)"/>
+</svg>
