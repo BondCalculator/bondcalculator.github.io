@@ -16,6 +16,9 @@ $('saveFile').onchange=async e=>{
         !Object.hasOwn(data.library?.teams||{},data.library?.active))throw Error();
     for(const [id,team] of Object.entries(data.library.teams)){
       if(!/^[a-zA-Z0-9_-]+$/.test(id)||id in Object.prototype)throw Error();
+      if(Array.isArray(team.board) && team.board.every(Boolean) && mashForms.conflict(team.board)){
+        alert('无法导入，同一队伍中不能同时编入四星和五星玛修。');return;
+      }
       if(typeof team.name!=='string'||(team.board && (!Array.isArray(team.board)||team.board.length!==6||
           team.board.some(slot=>!slot||typeof slot!=='object'))))throw Error();
     }

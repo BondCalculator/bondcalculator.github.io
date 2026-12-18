@@ -12,6 +12,16 @@ function optimize({servants,cards,budget,full,support,locks=[],cardLocks=[],gran
   const capacity=5+crowns;
   const lockedIds=new Set(locks.filter(id=>id!=null));
   if(lockedIds.size)servants=servants.map(s=>({...s,required:s.required||lockedIds.has(s.id)}));
+  // Equivalent forms have identical bonuses. Prefer the cheaper form unless the
+  // other is required. Re-evaluate for every tied-team branch and keep rates aligned.
+  const variant=servants.find(s=>s.variantOf);
+  const base=variant && servants.find(s=>s.id===variant.variantOf);
+  if(base){
+    if(base.required && variant.required)return {error:'四星和五星玛修不能同时出战'};
+    const omit=servants.indexOf(variant.required?base:variant);
+    servants=servants.filter((_,i)=>i!==omit);
+    if(search)search={...search,rates:search.rates.filter((_,i)=>i!==omit)};
+  }
   const required = servants.filter(s=>s.required).length;
   if(required>5) return {error:'必带从者超过五名'};
   if(servants.length<5) return {error:'还需要 '+(5-servants.length)+' 名可用从者'};

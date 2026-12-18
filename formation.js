@@ -1,3 +1,4 @@
+mashForms.add(catalog.servants);
 const representativeByFamily=new Map();
 const equipmentAliases=new Map();
 const permanentEquipment=catalog.equipment.filter(card=>{
@@ -67,10 +68,16 @@ function setupBoard(){
   borrowCards=new Map(borrowable.map(card=>[card.key,card]));
   boards[source] ||= Array.from({length:6},emptySlot);
   board=boards[source];
+  // Keep only the first form if a manually edited local save contains both.
+  let hasMash=false;
   // Reconcile assignments after changes in the inventory.
   const remaining=new Map(available.cards.map(c=>[c.key,c.count]));
   for(const slot of board.slice(0,5)){
-    if(!available.servants.some(s=>s.id===slot.id)){Object.assign(slot,{...emptySlot(),grand:slot.grand});continue}
+    const mash=mashForms.key(slot.id)===mashForms.base;
+    if((mash && hasMash) || !available.servants.some(s=>s.id===slot.id)){
+      Object.assign(slot,{...emptySlot(),grand:slot.grand});continue;
+    }
+    if(mash)hasMash=true;
     for(const field of ['normal','extra']){
       const key=slot[field],count=remaining.get(key)||0;
       if(count)remaining.set(key,count-1);else slot[field]=null;
@@ -166,18 +173,19 @@ function renderChoices(){
   }
   const result=candidates.filter(c=>{
     const meta=person?c:equipmentIndex.get(c.id);
-    if(q && !c.name.toLowerCase().includes(q) && String(meta.no)!==q)return false;
+    if(!mashForms.matches(meta,q) && !c.name.toLowerCase().includes(q))return false;
     if(stars && meta.rarity!==Number(stars))return false;
-    if(person)return (!cls||classKey(meta.cls)===cls) && (support||!board.slice(0,5).some((s,i)=>i!==index&&s.id===c.id));
+    if(person)return (!cls||classKey(meta.cls)===cls) && (support||!board.slice(0,5).some((s,i)=>i!==index&&mashForms.key(s.id)===mashForms.key(c.id)));
     return support?c.key!==board[5][field==='normal'?'extra':'normal']:!used.has(c.key);
   });
   if(!support)result.sort((a,b)=>Number(active(b))-Number(active(a)));
+  const mashBlocked=person && !result.length && mashForms.blocked(board,index,q);
   $('pickCount').textContent=result.length+' 项'+(support?' · 助战不消耗库存':' · 选择后将参与计算');
   $('choices').innerHTML=dialogPage('pickPages',result,pickPage,turnPicker).map(c=>{
     const meta=person?c:equipmentIndex.get(c.id);
     const notes=person?((classLabel(c.cls)||'')+' · '+c.rarity+'★'):(c.rules.map(r=>r.detail).filter(Boolean)[0]||'');
     return '<button class="choice" data-key="'+esc(person?c.id:c.key)+'">'+faceImage(meta)+'<span><b>'+esc(c.name)+'</b><small>'+(support?0:meta.cost)+' COST · '+esc(notes)+'</small>'+(support||active(c)?'':'<span class="action">'+(status(c)==='skip'?'取消禁用':'＋ 加入图鉴')+'</span>')+'</span></button>';
-  }).join('')||'<p>没有可选条目。可调整筛选或前往「我的图鉴」设置库存。</p>';
+  }).join('')||(mashBlocked?'<p>玛修已在队中。请点击她的头像，在原位置切换星级。</p>':'<p>没有可选条目。可调整筛选或前往「我的图鉴」设置库存。</p>');
 }
 function turnPicker(page){
   pickPage=page;
@@ -420,6 +428,7 @@ function initializeEditor(){
       return false;
     });
   }
+  mashForms.migrate(inventory);
   library.budgetVersion=1;
   saveInventoryChanges();
   enableFormationDrag();

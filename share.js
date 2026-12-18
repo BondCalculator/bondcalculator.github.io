@@ -24,7 +24,8 @@ function decodeLineup(value,people,cards){
     }
     board.push(slot);
   }
-  if(seen.size)return {board,budget};
+  const forms=typeof module!=='undefined'?require('./forms.js'):mashForms;
+  if(seen.size && !forms.conflict(board))return {board,budget};
 }
 function enableSharing(){
   $('shareTeam').onclick=()=>{

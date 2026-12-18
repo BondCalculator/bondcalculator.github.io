@@ -36,9 +36,10 @@ for(const button of document.querySelectorAll('[data-close]'))button.onclick=()=
 $('files').onclick=()=>$('archives').showModal();
 $('openStock').onclick=$('addStock').onclick=()=>view(true);
 function faceImage(item){
-  const src=item.cls?'portraits/'+item.no+'.jpg':item.face;
+  const src=item.id===mashForms.five?'portraits/mash-paladin.png':item.cls?'portraits/'+item.no+'.jpg':item.face;
   const fallback=item.cls?' data-fallback="'+esc(item.face)+'"':'';
-  return '<img class="face" loading="lazy" alt="" src="'+esc(src)+'"'+fallback+'>';
+  const image='<img class="face" loading="lazy" alt="" src="'+esc(src)+'"'+fallback+'>';
+  return item.id===mashForms.five?'<span class="five-mash" aria-hidden="true">'+image+'</span>':image;
 }
 document.addEventListener('error',e=>{
   const img=e.target;
@@ -140,7 +141,7 @@ function modes(){
 function renderList(){
  const kind=$('kind').value,ce=kind==='equipment',q=$('query').value.trim().toLowerCase(),mode=$('show').value;
  filtered=(ce?permanentEquipment:catalog.servants).filter(x=>{
-   if(q&&!x.name.toLowerCase().includes(q)&&String(x.no)!==q)return false;
+   if(!mashForms.matches(x,q))return false;
    if($('rarity').value && x.rarity!==Number($('rarity').value))return false;
    if(!ce && $('cls').value && classKey(x.cls)!==$('cls').value)return false;
    return matchesStatus(statusOf(kind,x.id),mode);
@@ -176,7 +177,7 @@ $('kind').onchange=modes;
 for(const id of ['query','rarity','cls','show'])$(id).oninput=()=>{page=0;renderList()};
 for(const cls of classKeys)$('cls').add(new Option(classLabel(cls),cls));
 for(let i=0;i<=5;i++)$('rarity').add(new Option(i+' 星',String(i)));
-$('meta').textContent='国服图鉴 · '+catalog.servants.length+' 骑从者 / '+permanentEquipment.length+' 张常驻羁绊礼装 · 快照 '+catalog.date+' · 数据 Atlas Academy · 从者头像 Mooncell';
+$('meta').textContent='国服图鉴 · '+catalog.servants.length+' 个从者条目（含五星玛修） / '+permanentEquipment.length+' 张常驻羁绊礼装 · 快照 '+catalog.date+' · 数据 Atlas Academy · 从者头像 Mooncell、Atlas Academy';
 $('clear').onclick=()=>{for(const id of ['cls','rarity','query'])$(id).value='';$('show').value='全部';page=0;renderList()};
 initializeEditor();
 modes();

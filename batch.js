@@ -64,7 +64,7 @@
     const query=$('batchQuery').value.trim().toLowerCase();
     const cls=$('batchClass').value,stars=$('batchRarity').value;
     visible=entries.filter(({item,id,state})=>
-      (!query||item.name.toLowerCase().includes(query)||String(item.no)===query) &&
+      mashForms.matches(item,query) &&
       (!cls||classKey(item.cls)===cls) && (!stars||item.rarity===Number(stars)) &&
       matchesStatus(state,$('batchStatus').value) &&
       (mode!=='skip'||state||changes.has(id)) &&
@@ -73,7 +73,7 @@
     const rows=dialogPage('batchPages',visible,current,turn);
     $('batchList').innerHTML=rows.map(entry=>{
       const {id,item}=entry;
-      const info=[classLabel(item.cls),item.rarity+'★','No.'+item.no].filter(Boolean).join(' · ');
+      const info=[classLabel(item.cls),item.rarity+'★',item.cls?item.cost+' COST':'','No.'+item.no].filter(Boolean).join(' · ');
       return '<label class="choice" data-changed="'+changes.has(id)+'">'+
         '<input type="checkbox" value="'+id+'" '+(checked(entry)?'checked':'')+'>'+
         faceImage(item)+
