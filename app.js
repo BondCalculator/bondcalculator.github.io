@@ -52,7 +52,7 @@ document.addEventListener('error',e=>{
 },true);
 function stockCount(){
   const data=inputTeam();
-  const count='可用从者 '+data.servants.length+' 骑　·　礼装 '+data.cards.length+' 张';
+  const count='可用从者 '+mashForms.combine(data.servants).length+' 骑　·　礼装 '+data.cards.length+' 张';
   $('stockCount').textContent=data.servants.length?count:'前往图鉴添加从者和礼装';
   $('owned').textContent=count;
 }
@@ -98,7 +98,7 @@ for(const [id,value] of Object.entries(inventory.equipment)){
 }
 inventory.equipment=normalized;
 let page=0, filtered=[],worker;
-const workerURL=URL.createObjectURL(new Blob([rankTeams.toString(),matches.toString(),optimize.toString(),recommendSupport.toString(),tiedTeams.toString(),'let suggestions;onmessage=e=>{if(e.data)suggestions=tiedTeams(e.data,true);postMessage(suggestions.next())}'],{type:'text/javascript'}));
+const workerURL=URL.createObjectURL(new Blob([rankTeams.toString(),matches.toString(),formsFor.toString(),formRate.toString(),selectStage.toString(),optimize.toString(),recommendSupport.toString(),tiedTeams.toString(),'let suggestions;onmessage=e=>{if(e.data)suggestions=tiedTeams(e.data,true);postMessage(suggestions.next())}'],{type:'text/javascript'}));
 function inputTeam(){
   const servants=catalog.servants.filter(s=>inventory.servants[s.id]==='use');
   const cards=borrowable.filter(c=>inventory.equipment[c.id]?.status==='use').map(c=>({...c,count:1}));
@@ -146,21 +146,26 @@ function renderList(){
    if(!ce && $('cls').value && classKey(x.cls)!==$('cls').value)return false;
    return matchesStatus(statusOf(kind,x.id),mode);
  });
+ if(!ce)filtered=mashForms.combine(filtered,preferredMash());
  stockCount();
  const size=pageSize,total=Math.max(1,Math.ceil(filtered.length/size));page=Math.min(page,total-1);
  $('quantity').textContent='筛选结果 '+filtered.length+' 项';$('pages').textContent=(page+1)+' / '+total;
  $('previous').disabled=!page;$('next').disabled=page+1>=total;
  $('list').innerHTML=filtered.slice(page*size,(page+1)*size).map(x=>{
  const status=statusOf(kind,x.id);
- const edit='<select aria-label="'+esc(x.name)+'状态">'+Object.entries(statusLabels).map(([v,n])=>'<option value="'+v+'" '+(status===v?'selected':'')+'>'+n+'</option>').join('')+'</select>';
- return '<article class="entry" data-state="'+esc(status||'')+'" data-id="'+x.id+'">'+faceImage(x)+'<div><strong>'+esc(x.name)+'</strong><div class="sub">No.'+x.no+' · '+(classLabel(x.cls)||'礼装')+' · '+x.rarity+'★ · '+x.cost+' COST</div></div><div class="edit">'+edit+'</div>'+(ce&&x.versions.some(v=>v.length)?'<details style="grid-column:1/-1"><summary>羁绊效果</summary>'+[x.versions[1]].map(v=>'<p>满破 · '+v.map(r=>esc(r.detail)+(r.event?'（常规配队按 0 计算）':'')).join('、')+'</p>').join('')+'</details>':'')+'</article>';
+ const statePicker=(id,label)=>'<select data-state-id="'+id+'" aria-label="'+esc(label)+'状态">'+Object.entries(statusLabels).map(([v,n])=>'<option value="'+v+'" '+(statusOf(kind,id)===v?'selected':'')+'>'+n+'</option>').join('')+'</select>';
+ const mash=!ce && mashForms.key(x.id)===mashForms.base;
+ const edit=mash?'<label>4★'+statePicker(mashForms.base,'四星玛修')+'</label><label>5★'+statePicker(mashForms.five,'五星玛修')+'</label>':statePicker(x.id,x.name);
+ const stage=!ce && (!mash || activeServant(x.id))?stagePicker(x):'';
+ return '<article class="entry" data-state="'+esc(status||'')+'" data-id="'+x.id+'">'+faceImage(x)+'<div><strong>'+esc(x.name)+'</strong><div class="sub">No.'+x.no+' · '+(classLabel(x.cls)||'礼装')+' · '+x.rarity+'★ · '+x.cost+' COST</div></div><div class="edit">'+stage+edit+'</div>'+(ce&&x.versions.some(v=>v.length)?'<details style="grid-column:1/-1"><summary>羁绊效果</summary>'+[x.versions[1]].map(v=>'<p>满破 · '+v.map(r=>esc(r.detail)+(r.event?'（常规配队按 0 计算）':'')).join('、')+'</p>').join('')+'</details>':'')+'</article>';
  }).join('')||'<p>没有匹配条目，请调整筛选条件。</p>';
 }
 $('list').onchange=e=>{
- const kind=$('kind').value,id=e.target.closest('.entry').dataset.id;
+ if(changeStage(e)){renderList();return}
+ const kind=$('kind').value,id=e.target.dataset.stateId;
  setStatus(kind,id,e.target.value);
  saveInventoryChanges();renderList();
- $('list').querySelector('[data-id="'+id+'"] select')?.focus({preventScroll:true});
+ $('list').querySelector('[data-state-id="'+id+'"]')?.focus({preventScroll:true});
 };
 function turnPage(delta){
  page+=delta;
@@ -177,7 +182,7 @@ $('kind').onchange=modes;
 for(const id of ['query','rarity','cls','show'])$(id).oninput=()=>{page=0;renderList()};
 for(const cls of classKeys)$('cls').add(new Option(classLabel(cls),cls));
 for(let i=0;i<=5;i++)$('rarity').add(new Option(i+' 星',String(i)));
-$('meta').textContent='国服图鉴 · '+catalog.servants.length+' 个从者条目（含五星玛修） / '+permanentEquipment.length+' 张常驻羁绊礼装 · 快照 '+catalog.date+' · 数据 Atlas Academy · 从者头像 Mooncell、Atlas Academy';
+$('meta').textContent='图鉴 · '+mashForms.combine(catalog.servants).length+' 骑从者 / '+permanentEquipment.length+' 张常驻羁绊礼装 · 礼装快照 '+catalog.date+' · Atlas Academy 国服数据，洛格雷斯取自日服 · 头像 Mooncell、Atlas Academy';
 $('clear').onclick=()=>{for(const id of ['cls','rarity','query'])$(id).value='';$('show').value='全部';page=0;renderList()};
 initializeEditor();
 modes();

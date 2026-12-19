@@ -12,8 +12,50 @@ const mashForms = {
       aliases:'五星玛修 圣骑士玛修 玛修圣骑士 paladin'});
   },
   key(id){return id===this.five?this.base:id},
+  // Keep independent inventory IDs and old share links, but present one servant.
+  combine(rows,preferred=this.base){
+    const other=preferred===this.five?this.base:this.five;
+    return rows.some(s=>s.id===preferred)?rows.filter(s=>s.id!==other):rows;
+  },
+  preferred(team,active){
+    const slot=team.board?.find(s=>this.key(s.id)===this.base);
+    const id=slot?.id || team.stages?.[this.base] || this.base;
+    return active(id)?id:active(this.base)?this.base:active(this.five)?this.five:this.base;
+  },
+  savedStages(saved,servants,board=[]){
+    const stages={};
+    if(this.key(saved?.[this.base])===this.base)stages[this.base]=saved[this.base];
+    const mash=board.find(s=>this.key(s.id)===this.base);
+    if(mash)stages[this.base]=mash.id;
+    for(const s of servants){
+      if(s.stages?.some(f=>f.id===saved?.[s.id]))stages[s.id]=saved[s.id];
+    }
+    return stages;
+  },
+  options(s,stages,selected,active){
+    if(!s)return [];
+    if(this.key(s.id)===this.base){
+      return [{id:this.base,label:'4★ 常规'},{id:this.five,label:'5★ 圣骑士'}]
+        .map(f=>({...f,disabled:!active(f.id),chosen:f.id===s.id}));
+    }
+    if(!s.stages)return [];
+    const fixed=s.stages.some(f=>f.id===stages?.[s.id]);
+    return [{id:0,label:'自动 · '+(selected?.label||'择优'),chosen:!fixed},
+      ...s.stages.map(f=>({id:f.id,label:f.label,chosen:fixed && f.id===stages[s.id]}))];
+  },
+  setStage(team,s,id,active){
+    if(this.key(s.id)===this.base){
+      if(this.key(id)!==this.base || !active(id))return false;
+      team.stages[this.base]=id;
+      for(const slot of team.board)if(this.key(slot.id)===this.base)slot.id=id;
+    }else if(id===0)delete team.stages[s.id];
+    else if(s.stages?.some(f=>f.id===id))team.stages[s.id]=id;
+    else return false;
+    return true;
+  },
   matches(item,query){
-    return !query || item.name.toLowerCase().includes(query) || String(item.no)===query ||
+    query=query.normalize('NFKC').toLowerCase();
+    return !query || item.name.normalize('NFKC').toLowerCase().includes(query) || String(item.no)===query ||
       !!(item.aliases && item.aliases.includes(query)) ||
       (item.id===this.base && '四星玛修'.includes(query));
   },
@@ -24,8 +66,15 @@ const mashForms = {
   conflict(board){
     return board.some(s=>s.id===this.base) && board.some(s=>s.id===this.five);
   },
-  migrate(inventory){
+  migrate(inventory,servants=[]){
     // An absent ID means "not owned". Only inherit it once, including across backups.
+    if(!inventory.roster459){
+      // Continue an all-owned inventory without claiming additions for custom lists.
+      if(servants.length && servants.every(s=>s.no===459 || s.no===461 || s.id===this.five || inventory.servants[s.id])){
+        for(const id of [2801200,106500])if(!inventory.servants[id])inventory.servants[id]='use';
+      }
+      inventory.roster459=true;
+    }
     if(inventory.mashFormsVersion===1)return;
     const states=inventory.servants;
     if(states[this.base] && !states[this.five])states[this.five]=states[this.base];

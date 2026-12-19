@@ -5,6 +5,29 @@ function rankTeams(a,b){
 function matches(rule, servant) {
   return !rule.groups.length || rule.groups.some(g => g.every(t => servant.traits.includes(t)));
 }
+// Conditions are checked against one battle form at a time. Only the upper
+// bound may use different forms for different cards.
+function formsFor(s){
+  if(!s.stages)return [s];
+  const fixed=s.stages.find(f=>f.id===s.stageId);
+  return fixed?[fixed]:s.stages;
+}
+function formRate(form,cards,support){
+  let score=0;
+  for(const card of cards)for(const r of card.rules){
+    if(!r.personal && matches(r,form))score+=support?(r.supportRate??r.rate):r.rate;
+  }
+  return score;
+}
+function selectStage(s,own,support){
+  if(!s.stages)return s;
+  let best,score=-Infinity;
+  for(const form of formsFor(s)){
+    const rate=formRate(form,own,false)+formRate(form,support,true);
+    if(rate>score){best=form;score=rate}
+  }
+  return {...s,traits:best.traits,stage:best,affinities:best.affinities??s.affinities};
+}
 function optimize({servants,cards,budget,full,support,locks=[],cardLocks=[],grandSlot=-1,grandSlots=grandSlot<0?[]:[grandSlot]}, search=null) {
   const fixed=[];
   for(const c of support?.cards || []) fixed.push({...c,borrowed:true});
@@ -20,7 +43,6 @@ function optimize({servants,cards,budget,full,support,locks=[],cardLocks=[],gran
     if(base.required && variant.required)return {error:'四星和五星玛修不能同时出战'};
     const omit=servants.indexOf(variant.required?base:variant);
     servants=servants.filter((_,i)=>i!==omit);
-    if(search)search={...search,rates:search.rates.filter((_,i)=>i!==omit)};
   }
   const required = servants.filter(s=>s.required).length;
   if(required>5) return {error:'必带从者超过五名'};
@@ -47,9 +69,10 @@ function optimize({servants,cards,budget,full,support,locks=[],cardLocks=[],gran
   // still builds the full cost frontier. Keep ties for affinity and COST ranking.
   const canBound=search && cards.every(c=>c.rules.every(r=>!r.personal));
   const rates=new Map();
+  const supportBound=canBound?servants.map(s=>Math.max(...formsFor(s).map(f=>formRate(f,fixed,true)))):[];
   if(canBound){
     for(const card of cards){
-      rates.set(card,servants.map(s=>card.rules.reduce((sum,r)=>sum+(matches(r,s)?r.rate:0),0)));
+      rates.set(card,servants.map(s=>Math.max(...formsFor(s).map(f=>formRate(f,[card],false)))));
     }
   }
   function competitive(chosen){
@@ -58,7 +81,7 @@ function optimize({servants,cards,budget,full,support,locks=[],cardLocks=[],gran
     const bonus=chosen.map(c=>rates.get(c));
     const top=[0,0,0,0,0];
     for(let i=0;i<servants.length;i++){
-      let score=search.rates[i]||0;
+      let score=supportBound[i];
       for(const values of bonus)score+=values[i];
       if(score<=top[0])continue;
       let j=0;
@@ -85,7 +108,8 @@ function optimize({servants,cards,budget,full,support,locks=[],cardLocks=[],gran
     const baseCost=loadout.reduce((n,c)=>n+c.cost,0);
     const dp=Array.from({length:6},()=>new Map());
     dp[0].set(0,{score:0,affinities:0,team:[],mask:0,cost:0});
-    for(const s of servants) {
+    for(const candidate of servants) {
+      const s=selectStage(candidate,loadout,fixed);
       const personal=[], contributions=loadout.map((c,index)=>{
         const common={name:c.name,rate:0,points:0},self={name:c.name,rate:0,points:0};
         for(const r of c.rules) if(matches(r,s)) {
@@ -224,8 +248,9 @@ function optimize({servants,cards,budget,full,support,locks=[],cardLocks=[],gran
 }
 function recommendSupport(input,fast){
   const {candidates,grand}=input.support;
-  const scored=candidates.map(card=>({card,rates:input.servants.map(s=>card.rules.reduce((sum,r)=>
-    sum+(!r.personal && matches(r,s)?r.supportRate??r.rate:0),0))}));
+  // A support can dominate another only if it does so for every possible form.
+  const forms=input.servants.flatMap(formsFor);
+  const scored=candidates.map(card=>({card,rates:forms.map(f=>formRate(f,[card],true))}));
   const choices=[];
   for(let i=0;i<scored.length;i++){
     const first=scored[i];
@@ -249,7 +274,7 @@ function recommendSupport(input,fast){
   let best;
   for(const choice of frontier){
     const result=optimize({...input,support:{s:{},cards:choice.cards,grand}},
-      fast?{rates:choice.rates,score:best?.score}:null);
+      fast?{score:best?.score}:null);
     // A prior feasible solution may have pruned every loadout for this support.
     if(result.error && best)continue;
     if(result.error)return result;
@@ -257,7 +282,7 @@ function recommendSupport(input,fast){
   }
   return best||{error:'助战锁定礼装无法同时装备'};
 }
-if(typeof module!=='undefined') module.exports={optimize,tiedTeams};
+if(typeof module!=='undefined') module.exports={optimize,tiedTeams,selectStage};
 
 // Partition by the first optional member omitted from the previous solution.
 // Each subtree contains disjoint five-member sets, including multi-member swaps.

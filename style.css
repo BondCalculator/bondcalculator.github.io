@@ -145,6 +145,13 @@ h2 { font-size:21px; font-weight:600 }
 .lock:has(:focus-visible) { outline:2px solid var(--blue) }
 .options { min-height:48px }
 [data-ban] { color:#8da4c7; width:28px; height:32px }
+.member .stage-select,.entry .stage-select { display:grid; gap:3px; color:var(--blue); font-size:12px; margin-top:8px }
+.stage-select select { width:100%; height:35px; padding-left:7px; padding-right:23px; background-position:right 6px center; font-size:13px; color:#dcecff; border-color:#476590 }
+.stage-note { color:var(--gold) }
+.entry .edit { display:grid; gap:7px; min-width:0 }
+.entry .edit .stage-select { margin-top:0 }
+.entry .edit label:not(.stage-select) { display:flex; gap:6px; align-items:center; color:var(--gold) }
+.entry .edit .stage-select select { color:#dcecff; background-color:var(--field) }
 .member details,.free { border-top:1px solid var(--line) }
 .member summary,.free { display:flex; gap:6px; align-items:center; min-height:44px }
 .member summary::-webkit-details-marker { display:none }

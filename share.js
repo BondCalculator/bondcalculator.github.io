@@ -1,21 +1,26 @@
 // Same six rows and COST as the mini program. Never serialize inventory, names or locks.
-function encodeLineup(board,budget){
+function encodeLineup(board,budget,stages={}){
   const rows=board.map(slot=>[slot.id||0,+!!slot.grand,
-    ...['normal','extra'].map(f=>slot[f]?Number(slot[f].split('-')[0]):0)].join('.'));
+    ...['normal','extra'].map(f=>slot[f]?Number(slot[f].split('-')[0]):0),
+    ...(slot.id && slot.id!==800100 && stages[slot.id]?[stages[slot.id]]:[])].join('.'));
   return [...rows,budget].join('_');
 }
 function decodeLineup(value,people,cards){
-  if(!value || value.length>320 || !/^(?:\d+\.[01]\.\d+\.\d+_){6}\d+$/.test(value))return;
+  if(!value || value.length>320 || !/^(?:\d+\.[01]\.\d+\.\d+(?:\.\d+)?_){6}\d+$/.test(value))return;
   const rows=value.split('_'),budget=Number(rows.pop());
   if(!Number.isSafeInteger(budget))return;
-  const seen=new Set(),used=new Set(),board=[];
+  const seen=new Set(),used=new Set(),board=[],stages={};
   for(const [i,row] of rows.entries()){
-    const [id,grand,normal,extra]=row.split('.').map(Number);
+    const [id,grand,normal,extra,stage]=row.split('.').map(Number);
     if(id && (i===5 || seen.has(id) || !people.has(id)))return;
     if(!grand && extra || !id && i!==5 && normal)return;
+    if(stage!==undefined){
+      if(!id || !people.get?.(id)?.stages?.some(f=>f.id===stage))return;
+      stages[id]=stage;
+    }
     if(id)seen.add(id);
     if(i===5)used.clear();
-    const slot={id:id||null,locked:false,grand:!!grand,normal:null,extra:null};
+    const slot={id:id||null,locked:false,normalLocked:false,extraLocked:false,grand:!!grand,normal:null,extra:null};
     for(const [field,card] of [['normal',normal],['extra',extra]]){
       if(!card)continue;
       if(!cards.has(card) || used.has(card))return;
@@ -25,14 +30,14 @@ function decodeLineup(value,people,cards){
     board.push(slot);
   }
   const forms=typeof module!=='undefined'?require('./forms.js'):mashForms;
-  if(seen.size && !forms.conflict(board))return {board,budget};
+  if(seen.size && !forms.conflict(board))return {board,budget,stages};
 }
 function enableSharing(){
   $('shareTeam').onclick=()=>{
     if(!$('budget').reportValidity())return;
     const url=new URL(location.href);
     url.search='';
-    url.hash='lineup='+encodeLineup(board,Number($('budget').value));
+    url.hash='lineup='+encodeLineup(board,Number($('budget').value),profile().stages);
     $('shareUrl').value=url.href;
     $('shareStatus').textContent='';
     $('shareDialog').showModal();
@@ -55,11 +60,11 @@ function enableSharing(){
     if(hash.has('lineup'))url.hash='';
     url.searchParams.delete('lineup');
     history.replaceState(null,'',url);
-    const people=new Map(catalog.servants.map(s=>[s.id,s.name]));
+    const people=new Map(catalog.servants.map(s=>[s.id,s]));
     const team=decodeLineup(value,people,equipmentIndex);
     if(!team){$('notice').textContent='阵容链接无效或包含未知条目。';return}
     const own=team.board.slice(0,5);
-    const names=own.filter(s=>s.id).map(s=>people.get(s.id)).join('、');
+    const names=own.filter(s=>s.id).map(s=>people.get(s.id).name).join('、');
     if(!confirm('保存分享阵容？\n'+names+'\nCOST 上限 '+team.budget+'。将新建一支队伍，并把所用从者和自有礼装设为持有且参与计算。'))return;
     for(const s of own){
       if(s.id)setStatus('servants',s.id,'use');

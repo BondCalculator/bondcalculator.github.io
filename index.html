@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0b1225">
   <title>羁绊工坊 · FGO 羁绊配队计算器</title>
   <link rel="icon" href="crystal.svg">
-  <link rel="stylesheet" href="style.css?v=sky-10">
+  <link rel="stylesheet" href="style.css?v=stage-1">
 </head>
 <body>
 <header>
@@ -60,7 +60,7 @@
     <div id="banned"></div>
     <div id="moveHint" hidden><span role="status"></span><button class="link">取消换位</button></div>
     <div id="result"></div>
-    <p class="hint"><i data-icon="info"></i>点击头像或礼装可更换，拖动或长按后点选目标，可整组换位或单独交换礼装。勾选「必带」可固定从者位置。</p>
+    <p class="hint"><i data-icon="info"></i>点击头像或礼装可更换，拖动或长按后点选目标，可整组换位或单独交换礼装。勾选「必带」可固定从者位置。灵基默认自动择优，请在游戏中切换至提示的战斗形象。未解锁对应灵衣时可手动指定阶段。</p>
     <section id="alternatives" hidden>
       <h2>同加成配队</h2>
       <div id="variants"></div>
@@ -94,7 +94,7 @@
 </main>
 <dialog id="shareDialog" aria-labelledby="shareTitle">
   <div class="dialog-head"><h2 id="shareTitle">分享当前阵容</h2><button data-close aria-label="关闭"><i data-icon="close"></i></button></div>
-  <p>链接仅包含从者、礼装、冠位和 COST 上限。打开链接后可另存为新队伍。</p>
+  <p>链接仅包含从者、灵基、礼装、冠位和 COST 上限。打开链接后可另存为新队伍。</p>
   <input id="shareUrl" aria-label="阵容链接" readonly>
   <div class="bar"><span id="shareStatus" role="status"></span><button id="copyUrl" class="primary">复制链接</button></div>
 </dialog>
@@ -159,13 +159,13 @@
   <p>图鉴和队伍保存在当前浏览器中。换设备前请导出存档，导入会替换当前图鉴和全部队伍。</p>
   <div class="bar"><button id="backup" class="primary"><i data-icon="download"></i>导出存档</button><button id="restore"><i data-icon="upload"></i>导入存档</button><input id="saveFile" type="file" accept=".json" hidden></div>
 </dialog>
-<script src="catalog.js?v=initial-traits"></script>
-<script src="forms.js?v=1"></script>
-<script src="solver.js?v=sky-9"></script>
-<script src="formation.js?v=sky-9"></script>
-<script src="app.js?v=sky-9"></script>
+<script src="catalog.js?v=stage-1"></script>
+<script src="forms.js?v=stage-1"></script>
+<script src="solver.js?v=stage-1"></script>
+<script src="formation.js?v=stage-1"></script>
+<script src="app.js?v=stage-1"></script>
 <script src="batch.js?v=5"></script>
 <script src="backup.js?v=3"></script>
-<script src="share.js?v=3"></script>
+<script src="share.js?v=stage-1"></script>
 </body>
 </html>
