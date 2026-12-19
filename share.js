@@ -39,7 +39,7 @@ function enableSharing(){
   $('shareTeam').onclick=()=>{
     if(!$('budget').reportValidity())return;
     const url=new URL(location.href);
-    url.search='';
+    url.search='?server='+region;
     url.hash='lineup='+encodeLineup(board,Number($('budget').value),profile().stages);
     $('shareUrl').value=url.href;
     $('shareStatus').textContent='';
@@ -60,6 +60,11 @@ function enableSharing(){
     const url=new URL(location.href),hash=new URLSearchParams(url.hash.slice(1));
     const value=hash.get('lineup')??url.searchParams.get('lineup');
     if(value===null)return;
+    const target=regions.lineup(value,url.searchParams.get('server'));
+    if(target!==region){
+      url.searchParams.set('server',target);
+      location.replace(url.href);return;
+    }
     if(hash.has('lineup'))url.hash='';
     url.searchParams.delete('lineup');
     history.replaceState(null,'',url);
@@ -68,7 +73,7 @@ function enableSharing(){
     if(!team){$('notice').textContent='阵容链接无效或包含未知条目。';return}
     const own=team.board.slice(0,5);
     const names=own.filter(s=>s.id).map(s=>people.get(s.id).name).join('、');
-    if(!confirm('保存分享阵容？\n'+names+'\nCOST 上限 '+team.budget+'。将新建一支队伍，并把所用从者和自有礼装设为持有且参与计算。'))return;
+    if(!confirm('保存到'+regionLabel+'并新建队伍？\n'+names+'\nCOST 上限 '+team.budget+'。将把所用从者和自有礼装设为持有且参与计算。'))return;
     for(const s of own){
       if(s.id)setStatus('servants',s.id,'use');
       for(const f of ['normal','extra'])if(s[f])setStatus('equipment',Number(s[f].split('-')[0]),'use');

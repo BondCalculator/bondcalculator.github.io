@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0b1225">
   <title>羁绊工坊 · FGO 羁绊配队计算器</title>
   <link rel="icon" href="crystal.svg">
-  <link rel="stylesheet" href="style.css?v=stage-1">
+  <link rel="stylesheet" href="style.css?v=region-1">
 </head>
 <body>
 <header>
@@ -16,6 +16,10 @@
       <button id="home" aria-current="page"><i data-icon="party"></i>配队计算</button>
       <button id="stock"><i data-icon="book"></i>我的图鉴</button>
     </nav>
+    <div class="regions" role="group" aria-label="服务器，图鉴和队伍分服保存">
+      <button data-region="CN">国服</button>
+      <button data-region="JP">日服</button>
+    </div>
     <button id="files" aria-label="存档管理"><i data-icon="archive"></i><span>存档管理</span></button>
   </div>
 </header>
@@ -94,7 +98,7 @@
 </main>
 <dialog id="shareDialog" aria-labelledby="shareTitle">
   <div class="dialog-head"><h2 id="shareTitle">分享当前阵容</h2><button data-close aria-label="关闭"><i data-icon="close"></i></button></div>
-  <p>链接仅包含从者、灵基、礼装、冠位和 COST 上限。打开链接后可另存为新队伍。</p>
+  <p>链接仅包含服务器、从者、灵基、礼装、冠位和 COST 上限。打开链接后可另存为新队伍。</p>
   <input id="shareUrl" aria-label="阵容链接" readonly>
   <div class="bar"><span id="shareStatus" role="status"></span><button id="copyUrl" class="primary">复制链接</button></div>
 </dialog>
@@ -156,16 +160,19 @@
 </dialog>
 <dialog id="archives" aria-labelledby="fileTitle">
   <div class="dialog-head"><h2 id="fileTitle">存档管理</h2><button data-close aria-label="关闭"><i data-icon="close"></i></button></div>
-  <p>图鉴和队伍保存在当前浏览器中。换设备前请导出存档，导入会替换当前图鉴和全部队伍。</p>
+  <p>国服与日服的图鉴和队伍分开保存在本机。导入、导出仅针对当前服务器。换设备前请分别导出存档。</p>
   <div class="bar"><button id="backup" class="primary"><i data-icon="download"></i>导出存档</button><button id="restore"><i data-icon="upload"></i>导入存档</button><input id="saveFile" type="file" accept=".json" hidden></div>
 </dialog>
-<script src="catalog.js?v=stage-2"></script>
-<script src="forms.js?v=stage-1"></script>
-<script src="solver.js?v=stage-1"></script>
-<script src="formation.js?v=stage-1"></script>
-<script src="app.js?v=stage-1"></script>
-<script src="batch.js?v=5"></script>
-<script src="backup.js?v=3"></script>
-<script src="share.js?v=stage-2"></script>
+<script src="catalog.js?v=region-1"></script>
+<script src="catalog-jp.js?v=region-1"></script>
+<script src="regions.js?v=region-1"></script>
+<script src="server.js?v=region-1"></script>
+<script src="forms.js?v=region-1"></script>
+<script src="solver.js?v=region-1"></script>
+<script src="formation.js?v=region-1"></script>
+<script src="app.js?v=region-1"></script>
+<script src="batch.js?v=region-1"></script>
+<script src="backup.js?v=region-1"></script>
+<script src="share.js?v=region-1"></script>
 </body>
 </html>

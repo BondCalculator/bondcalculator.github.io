@@ -71,7 +71,7 @@ const mashForms = {
     if(!inventory.roster459){
       // Continue an all-owned inventory without claiming additions for custom lists.
       if(servants.length && servants.every(s=>s.no===459 || s.no===461 || s.id===this.five || inventory.servants[s.id])){
-        for(const id of [2801200,106500])if(!inventory.servants[id])inventory.servants[id]='use';
+        for(const s of servants)if((s.no===459||s.no===461)&&!inventory.servants[s.id])inventory.servants[s.id]='use';
       }
       inventory.roster459=true;
     }

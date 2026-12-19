@@ -36,8 +36,8 @@ for(const button of document.querySelectorAll('[data-close]'))button.onclick=()=
 $('files').onclick=()=>$('archives').showModal();
 $('openStock').onclick=$('addStock').onclick=()=>view(true);
 function faceImage(item){
-  const src=item.id===mashForms.five?'portraits/mash-paladin.png':item.cls?'portraits/'+item.no+'.jpg':item.face;
-  const fallback=item.cls?' data-fallback="'+esc(item.face)+'"':'';
+  const src=item.id===mashForms.five?'portraits/mash-paladin.png':item.cls?'portraits/'+item.no+'.jpg':'cards/'+region+'/'+item.id+'.png';
+  const fallback=item.face?' data-fallback="'+esc(item.face)+'"':'';
   const image='<img class="face" loading="lazy" alt="" src="'+esc(src)+'"'+fallback+'>';
   return item.id===mashForms.five?'<span class="five-mash" aria-hidden="true">'+image+'</span>':image;
 }
@@ -56,10 +56,7 @@ function stockCount(){
   $('stockCount').textContent=data.servants.length?count:'前往图鉴添加从者和礼装';
   $('owned').textContent=count;
 }
-const storageKey='fgo-bond.inventory.v1';
-let saved={};
-try {saved=JSON.parse(localStorage.getItem(storageKey))||{}} catch {}
-const inventory={servants:{},equipment:{},...saved};
+const inventory={servants:{},equipment:{},...initialSave.inventory};
 // Older versions wrote a blank inventory on first visit. Seed it only once.
 if(!inventory.initialized && !Object.keys(inventory.servants).length && !Object.keys(inventory.equipment).length){
   for(const s of catalog.servants)inventory.servants[s.id]='use';
@@ -182,8 +179,12 @@ $('kind').onchange=modes;
 for(const id of ['query','rarity','cls','show'])$(id).oninput=()=>{page=0;renderList()};
 for(const cls of classKeys)$('cls').add(new Option(classLabel(cls),cls));
 for(let i=0;i<=5;i++)$('rarity').add(new Option(i+' 星',String(i)));
-$('meta').textContent='图鉴 · '+mashForms.combine(catalog.servants).length+' 骑从者 / '+permanentEquipment.length+' 张常驻羁绊礼装 · 礼装快照 '+catalog.date+' · Atlas Academy 国服数据，洛格雷斯取自日服 · 头像 Mooncell、Atlas Academy';
+$('meta').textContent=regionLabel+'图鉴 · '+mashForms.combine(catalog.servants).length+' 骑从者 / '+permanentEquipment.length+' 张常驻羁绊礼装 · Atlas Academy '+catalog.region+' · '+catalog.date+' · 头像 Mooncell、Atlas Academy';
 $('clear').onclick=()=>{for(const id of ['cls','rarity','query'])$(id).value='';$('show').value='全部';page=0;renderList()};
 initializeEditor();
 modes();
 renderBoard();
+if(location.hash==='#stock'){
+  view(true);
+  history.replaceState(null,'',location.pathname+location.search);
+}

@@ -4,6 +4,7 @@ const {selectStage,tiedTeams}=require('../solver.js');
 const {encodeLineup,decodeLineup}=require('../share.js');
 const forms=require('../forms.js');
 require('../catalog.js');
+require('../catalog-jp.js');
 const unit=no=>catalog.servants.find(s=>s.no===no);
 const card=no=>{
   const c=catalog.equipment.find(c=>c.no===no);
@@ -71,7 +72,8 @@ test('灵衣兽科资格始终可用，旧分享链接保留原队伍并忽略�
   for(const s of regular)assert.deepEqual(s.stages.map(f=>f.id),[1,2,3]);
 });
 test('所罗门单独匹配迦勒底之人，洛格雷斯属性和费用正确',()=>{
-  const sol=unit(459),lord=unit(461);
+  const sol=unit(459),lord=jpCatalog.servants.find(s=>s.no===461);
+  assert.equal(unit(461),undefined);
   assert.deepEqual([sol.id,sol.cls,sol.rarity,sol.cost],[2801200,'pretender',5,16]);
   assert.deepEqual([lord.id,lord.cls,lord.rarity,lord.cost],[106500,'saber',5,16]);
   assert.equal(run(sol,[card(2509),evil]).score,40);

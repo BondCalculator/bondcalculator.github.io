@@ -1,15 +1,6 @@
 mashForms.add(catalog.servants);
-const representativeByFamily=new Map();
-const equipmentAliases=new Map();
-const permanentEquipment=catalog.equipment.filter(card=>{
-  if(!card.versions[1].some(rule=>!rule.event && (rule.rate||rule.points)))return false;
-  const family=card.name.split('：')[0];
-  if(!['英灵肖像','英灵逢魔'].includes(family))return true;
-  if(!representativeByFamily.has(family))representativeByFamily.set(family,card.id);
-  const representative=representativeByFamily.get(family);
-  equipmentAliases.set(card.id,representative);
-  return card.id===representative;
-});
+const equipmentAliases=new Map(Object.entries(catalog.aliases).map(([id,to])=>[+id,to]));
+const permanentEquipment=catalog.equipment;
 const equipmentIndex=new Map(permanentEquipment.map(c=>[c.id,c]));
 const borrowable=permanentEquipment.map(c=>({
   id:c.id,key:c.id+'-1',name:c.name+' · 满破',cost:c.cost,rules:c.versions[1].filter(r=>!r.event)
@@ -24,9 +15,7 @@ function grandGroup(cls){
   return Object.keys(extraGroups).find(key=>extraGroups[key].includes(cls))||cls;
 }
 function allowedClass(group,cls){return !group || grandGroup(cls)===group}
-const teamKey='fgo-bond.teams.v1';
-let library;
-try{library=JSON.parse(localStorage.getItem(teamKey))}catch{}
+let library=initialSave.library;
 library ||= {active:'mine',teams:{}};
 delete library.teams.sample;
 if(!Object.keys(library.teams).length)library.teams.mine={name:'队伍 1'};

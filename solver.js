@@ -75,10 +75,30 @@ function optimize({servants,cards,budget,full,support,locks=[],cardLocks=[],gran
       rates.set(card,servants.map(s=>Math.max(...formsFor(s).map(f=>formRate(f,[card],false)))));
     }
   }
-  function competitive(chosen){
+  // With the larger JP pool, skip whole branches when even allowing each
+  // servant to choose its own best remaining cards cannot reach the best score.
+  const suffix=[];
+  if(canBound && options.length>12){
+    const empty=()=>Array.from({length:capacity+1},()=>new Float64Array(servants.length));
+    suffix[options.length]=empty();
+    for(let p=options.length-1;p>=0;p--){
+      const pool=options[p],bonus=rates.get(pool[0]),next=suffix[p+1],best=empty();
+      for(let k=1;k<=capacity;k++){
+        best[k].set(next[k]);
+        for(let n=1;n<=Math.min(k,pool.length);n++){
+          for(let i=0;i<servants.length;i++){
+            best[k][i]=Math.max(best[k][i],next[k-n][i]+n*bonus[i]);
+          }
+        }
+      }
+      suffix[p]=best;
+    }
+  }
+  function competitive(chosen,remaining){
     if(!canBound || search.score===undefined)return true;
     // Ignore cost, locks and required servants for an optimistic upper bound.
     const bonus=chosen.map(c=>rates.get(c));
+    if(remaining)bonus.push(remaining);
     const top=[0,0,0,0,0];
     for(let i=0;i<servants.length;i++){
       let score=supportBound[i];
@@ -154,6 +174,7 @@ function optimize({servants,cards,budget,full,support,locks=[],cardLocks=[],gran
     }
   }
   function visit(start,chosen) {
+    if(chosen.length<capacity && suffix.length && !competitive(chosen,suffix[start][capacity-chosen.length]))return;
     if((!full || chosen.length===capacity) && competitive(chosen)){
       const sorted=[...chosen].sort((a,b)=>b.cost-a.cost);
       const personal=sorted.some(c=>c.rules.some(r=>r.personal));
