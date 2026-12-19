@@ -15,8 +15,11 @@ function decodeLineup(value,people,cards){
     if(id && (i===5 || seen.has(id) || !people.has(id)))return;
     if(!grand && extra || !id && i!==5 && normal)return;
     if(stage!==undefined){
-      if(!id || !people.get?.(id)?.stages?.some(f=>f.id===stage))return;
-      stages[id]=stage;
+      const person=people.get?.(id);
+      if(!id || !person)return;
+      if(person.stages?.some(f=>f.id===stage))stages[id]=stage;
+      // Old links can specify a costume or a regular stage for a now automatic servant.
+      else if(!person.legacyStages?.includes(stage))return;
     }
     if(id)seen.add(id);
     if(i===5)used.clear();

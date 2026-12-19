@@ -41,8 +41,34 @@ test('美游的善恶加成不能叠加，自动模式会同时考虑助战和�
     assert.equal(r.score,40);
     assert.equal(run({...s,stageId:1},[good,evil],[evil],fast).score,20);
   }
-  assert.equal(selectStage(unit(70),[nff],[]).stage.id,301330);
-  assert.equal(run({...unit(70),stageId:1},[nff]).score,0);
+});
+test('灵衣兽科资格始终可用，旧分享链接保留原队伍并忽略过期的选择',()=>{
+  const people=new Map(catalog.servants.map(s=>[s.id,s]));
+  const cards=new Set([nff.id]);
+  for(const [no,costume] of [[70,301330],[91,102830],[174,702830],[238,1000930]]){
+    const s=unit(no);
+    assert.deepEqual(forms.options(s,{},null,()=>true),[]);
+    assert.equal(selectStage(s,[nff],[]),s);
+    assert.equal(run(s,[]).score,0);
+    for(const fast of [false,true]){
+      assert.equal(run({...s,stageId:1},[nff],[],fast).score,20);
+      assert.equal(run(s,[],[nff],fast).score,20);
+      assert.equal(run(s,[nff],[nff],fast).score,40);
+    }
+    const board=Array.from({length:6},()=>({}));
+    board[0]={id:s.id,normal:nff.key};
+    const oldLink=stage=>encodeLineup(board,117,{[s.id]:stage});
+    for(const stage of [1,2,3,costume]){
+      assert.deepEqual(forms.savedStages({[s.id]:stage},catalog.servants),{});
+      const decoded=decodeLineup(oldLink(stage),people,cards);
+      assert.deepEqual(decoded.stages,{});
+      assert.equal(encodeLineup(decoded.board,decoded.budget,decoded.stages),oldLink(0));
+    }
+    assert.equal(decodeLineup(oldLink(costume+1),people,cards),undefined);
+  }
+  const regular=catalog.servants.filter(s=>s.stages);
+  assert.deepEqual(regular.map(s=>s.no).sort((a,b)=>a-b),[282,285,385,388,415,416,421,422,429,444,448,449]);
+  for(const s of regular)assert.deepEqual(s.stages.map(f=>f.id),[1,2,3]);
 });
 test('所罗门单独匹配迦勒底之人，洛格雷斯属性和费用正确',()=>{
   const sol=unit(459),lord=unit(461);

@@ -22,7 +22,7 @@ FGO 国服羁绊配队计算器。选好持有的从者和礼装，输入队伍 
 
 ## 计算口径
 
-- 对切换形象会改变礼装加成的从者，可在队员卡或图鉴里为当前队伍指定「灵基」。自动模式会比较整套自有和助战礼装，只采用一个战斗形象。请在游戏中使用显示的形象，未解锁对应灵衣时应手动指定可用阶段。BB 迪拜和月癌特诺奇蒂特兰仅在第 3 阶段可获得「来自 NFF 的爱」的兽科加成。
+- 对切换形象会改变礼装加成的从者，可在队员卡或图鉴里为当前队伍指定「灵基」。自动模式会比较整套自有和助战礼装，只采用一个战斗形象。请在游戏中使用显示的战斗形象。灵衣加成自动计入，无需切换。BB 迪拜和月癌特诺奇蒂特兰仅在第 3 阶段可获得「来自 NFF 的爱」的兽科加成。
 - 玛修在图鉴和选人中合并显示。用「灵基」选择常规（4★，0 COST）或圣骑士（5★，16 COST），再决定是否勾选「必带」。两种形态仍可分别禁用，旧队伍的星级、礼装和位置保持不变。
 - 本次新增伪典所罗门和领主洛格雷斯。原先全部持有的图鉴会自动启用两人，其他旧存档可在图鉴按编号 459 和 461 启用。
 
@@ -39,4 +39,4 @@ FGO 国服羁绊配队计算器。选好持有的从者和礼装，输入队伍 
 
 ## 加成数据来源
 
-从者和礼装规则取自 [Atlas Academy 国服导出](https://api.atlasacademy.io/export/CN/)。匹配战斗形象时读取 nice_servant 的 ascensionAdd.individuality，阶段 1、2、3 分别用索引 0、1、3，空列表回退到 traits。灵衣只列出对当前常驻礼装有不同影响的形象。礼装读取 nice_equip 的 servantFriendshipUp、functvals 或 overwriteTvals、RateCount 与 followerVals。使用 2026-12-04 礼装快照，已核对现有 20 张常驻礼装的满破条件与倍率。伪典所罗门使用[国服 459](https://api.atlasacademy.io/nice/CN/servant/459)，领主洛格雷斯补自[日服 461](https://api.atlasacademy.io/nice/JP/servant/461)。
+从者和礼装规则取自 [Atlas Academy 国服导出](https://api.atlasacademy.io/export/CN/)。匹配战斗形象时读取 nice_servant 的 ascensionAdd.individuality，阶段 1、2、3 分别用索引 0、1、3，空列表回退到 traits。斯卡哈（枪）、两仪式（剑）、保罗·班扬（狂）和 Kingprotea 的灵衣兽科特性（2821）按全阶段适用计算，旧队伍中的灵衣选择会被忽略。礼装读取 nice_equip 的 servantFriendshipUp、functvals 或 overwriteTvals、RateCount 与 followerVals。使用 2026-12-04 礼装快照，已核对现有 20 张常驻礼装的满破条件与倍率。伪典所罗门使用[国服 459](https://api.atlasacademy.io/nice/CN/servant/459)，领主洛格雷斯补自[日服 461](https://api.atlasacademy.io/nice/JP/servant/461)。
