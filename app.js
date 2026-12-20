@@ -97,7 +97,7 @@ const normalized={};
 const priority={skip:1,use:2};
 for(const [id,value] of Object.entries(inventory.equipment)){
   const canonical=equipmentAliases.get(Number(id))??Number(id);
-  if(!equipmentIndex.has(canonical))continue;
+  if(!equipmentIndex.has(canonical)||blankCards.byId.has(canonical))continue;
   const old=Array.isArray(value)?(value.some(n=>n>0)?'use':null):value?.status;
   const status=old==='must'?'use':old;
   if(priority[status]>(priority[normalized[canonical]?.status]||0))normalized[canonical]={status};

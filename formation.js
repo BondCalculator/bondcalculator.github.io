@@ -1,7 +1,7 @@
 mashForms.add(catalog.servants);
 const equipmentAliases=new Map(Object.entries(catalog.aliases).map(([id,to])=>[+id,to]));
 const permanentEquipment=catalog.equipment;
-const equipmentIndex=new Map(permanentEquipment.map(c=>[c.id,c]));
+const equipmentIndex=new Map([...permanentEquipment,...blankCards.cards].map(c=>[c.id,c]));
 const borrowable=permanentEquipment.map(c=>({
   id:c.id,key:c.id+'-1',name:c.name+' · 满破',cost:c.cost,rules:c.versions[1].filter(r=>!r.event)
 }));
@@ -60,6 +60,10 @@ function setupBoard(){
     .map(s=>s.stages?{...s,stageId:profile().stages[s.id]||0}:s);
   items=new Map(available.cards.map(c=>[c.key,c]));
   borrowCards=new Map(borrowable.map(card=>[card.key,card]));
+  for(const card of blankCards.cards){
+    items.set(card.key,card);
+    borrowCards.set(card.key,card);
+  }
   // Keep only the first form if a manually edited local save contains both.
   let hasMash=false;
   // Reconcile assignments after changes in the inventory.
@@ -72,6 +76,7 @@ function setupBoard(){
     if(mash)hasMash=true;
     for(const field of ['normal','extra']){
       const key=slot[field],count=remaining.get(key)||0;
+      if(blankCards.byKey.has(key))continue;
       if(count)remaining.set(key,count-1);else slot[field]=null;
     }
   }
@@ -162,8 +167,8 @@ function renderBoard(){
       const title=card?equipmentIndex.get(card.id).name:label;
       const lock=card?'<label class="lock" title="锁定礼装"><input type="checkbox" aria-label="'+role+'锁定'+(field==='extra'?'冠位':'普通')+'礼装" data-card-lock="'+field+'" '+(slot[field+'Locked']?'checked':'')+'>'+icon(slot[field+'Locked']?'lock':'unlock')+'</label>':'';
       return '<div class="equip-row"><button class="cardlink" data-field="'+field+'" title="'+esc(title)+'" '+(!support&&!slot.s?'disabled':'')+'>'+
-        (card?faceImage(equipmentIndex.get(card.id)):icon('card'))+
-        '<span>'+esc(title)+'</span></button>'+lock+'</div>';
+        (card?.blank?'<b class="blank-symbol stars-'+card.rarity+'">'+card.rarity+'★</b>':card?faceImage(equipmentIndex.get(card.id)):icon('card'))+
+        '<span>'+(card?.blank?'空白礼装':esc(title))+'</span></button>'+lock+'</div>';
     }
     const crown='<label class="crown"><input type="checkbox" '+(support?'id="supportGrand"':'data-grand')+(slot.grand?' checked':'')+'>冠位'+(support?'助战':'从者')+'</label>';
     const lock='<label><input data-lock type="checkbox" '+(slot.locked?'checked ':'')+(slot.s?'':'disabled')+'>必带</label>';
@@ -206,13 +211,18 @@ function renderChoices(){
   });
   if(person)result=mashForms.combine(result,preferredMash());
   if(!support)result.sort((a,b)=>Number(active(b))-Number(active(a)));
+  const blanks=person?[]:blankCards.choices(q,stars);
+  $('blankPanel').hidden=!blanks.length;
+  $('blankChoices').innerHTML=blanks.map(c=>
+    '<button class="stars-'+c.rarity+'" data-key="'+c.key+'" aria-label="'+c.name+'，'+(support?0:c.cost)+' COST">'+
+      '<b>'+c.rarity+'★</b><span>'+(support?0:c.cost)+' COST</span></button>').join('');
   const mashBlocked=person && !result.length && mashForms.blocked(board,index,q);
-  $('pickCount').textContent=result.length+' 项'+(support?' · 助战不消耗库存':' · 选择后将参与计算');
+  $('pickCount').textContent=(result.length+blanks.length)+' 项'+(support?' · 助战不消耗库存':person?' · 选择后将参与计算':'');
   $('choices').innerHTML=dialogPage('pickPages',result,pickPage,turnPicker).map(c=>{
     const meta=person?c:equipmentIndex.get(c.id);
     const notes=person?((classLabel(c.cls)||'')+' · '+c.rarity+'★'):(c.rules.map(r=>r.detail).filter(Boolean)[0]||'');
     return '<button class="choice" data-key="'+esc(person?c.id:c.key)+'">'+faceImage(meta)+'<span><b>'+esc(c.name)+'</b><small>'+(support?0:meta.cost)+' COST · '+esc(notes)+'</small>'+(person?bondMarkup(c.id):'')+(support||active(c)?'':'<span class="action">'+(status(c)==='skip'?'取消禁用':'＋ 加入图鉴')+'</span>')+'</span></button>';
-  }).join('')||(mashBlocked?'<p>玛修已在队中。请点击她的头像，在原位置切换星级。</p>':'<p>没有可选条目。可调整筛选或前往「我的图鉴」设置库存。</p>');
+  }).join('')||(blanks.length?'':mashBlocked?'<p>玛修已在队中。请点击她的头像，在原位置切换星级。</p>':'<p>没有可选条目。可调整筛选或前往「我的图鉴」设置库存。</p>');
 }
 function turnPicker(page){
   pickPage=page;
@@ -293,8 +303,8 @@ function recommend(){
   };
   job.onerror=()=>{if(job===worker){cancelFill();$('notice').textContent='推荐计算失败，请重试。'}};
   const servants=candidates.map(s=>({...s,...stageInput(s,profile().stages,borrowable)}));
-  job.postMessage({...available,servants,budget:Number($('budget').value),full:$('slots').value==='full',
-    cardLocks:board.slice(0,5).map(locksForSlot),locks:board.slice(0,5).map(slot=>slot.locked?slot.id:null),grandSlots,support:{candidates:[...borrowCards.values()],grand:support.grand,locks:locksForSlot(board[5])}});
+  job.postMessage(blankCards.prepare({...available,servants,budget:Number($('budget').value),full:$('slots').value==='full',
+    cardLocks:board.slice(0,5).map(locksForSlot),locks:board.slice(0,5).map(slot=>slot.locked?slot.id:null),grandSlots,support:{candidates:borrowable,grand:support.grand,locks:locksForSlot(board[5])}}));
 }
 function saveInventoryChanges(){
   // Keep other saved teams consistent even if they are exported before being opened.
@@ -304,7 +314,7 @@ function saveInventoryChanges(){
         Object.assign(slot,emptySlot(),{grand:slot.grand,normalLocked:false,extraLocked:false});
       }
       for(const field of ['normal','extra']){
-        if(slot[field] && statusOf('equipment',Number(String(slot[field]).split('-')[0]))!=='use'){
+        if(slot[field] && !blankCards.byKey.has(slot[field]) && statusOf('equipment',Number(String(slot[field]).split('-')[0]))!=='use'){
           slot[field]=null;
           slot[field+'Locked']=false;
         }
@@ -415,13 +425,13 @@ function enableFormationDrag(){
         [next[index][from],next[dest][to]]=[next[dest][to],next[index][from]];
       }
     }
-    if(next[5].normal && next[5].normal===next[5].extra){
+    if(next[5].normal && !blankCards.byKey.has(next[5].normal) && next[5].normal===next[5].extra){
       $('notice').textContent='助战不能重复装备同一张礼装。';return;
     }
     const used=new Map();
     for(const [i,slot] of next.entries()){
       for(const key of [slot.normal,slot.extra].filter(Boolean)){
-        if(i===5 && borrowCards.has(key))continue;
+        if(blankCards.byKey.has(key) || (i===5 && borrowCards.has(key)))continue;
         used.set(key,1+(used.get(key)||0));
         if(i===5 || used.get(key)>(items.get(key)?.count||0)){
           $('notice').textContent='当前礼装库存或助战配置不支持这次换位。';return;
@@ -540,7 +550,7 @@ function initializeEditor(){
     if(e.target.closest('[data-support]')){openPicker(5,'normal');return}
     const b=e.target.closest('[data-field]');if(b)openPicker(Number(b.closest('[data-slot]').dataset.slot),b.dataset.field);
   };
-  $('choices').onclick=e=>{
+  $('blankChoices').onclick=$('choices').onclick=e=>{
     const b=e.target.closest('[data-key]');if(!b||b.disabled)return;
     const {index,field}=editing;
     if(field==='id'){
@@ -551,6 +561,8 @@ function initializeEditor(){
     }else{
       const card=borrowCards.get(b.dataset.key);
       if(index!==5 && !items.has(card.key)){inventory.equipment[card.id]={status:'use'};save()}
+      if(card.blank)board[index][field+'Locked']=true;
+      else if(blankCards.byKey.has(board[index][field]))board[index][field+'Locked']=false;
       board[index][field]=card.key;
     }
     $('picker').close();renderBoard();

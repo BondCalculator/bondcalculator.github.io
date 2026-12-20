@@ -472,3 +472,20 @@ body:has(#batchDialog[open],#picker[open]) { overflow:hidden }
 #bondHint {color:var(--gold)}
 .bond-counts b {white-space:nowrap;color:var(--gold)}
 #bondSummary {margin:14px 0 6px;line-height:1.65}
+
+#blankPanel {margin:0 0 12px;padding:12px;border:1px solid #354f76;border-radius:12px;background:#101e37}
+.blank-heading {display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;font-size:14px;margin-bottom:10px}
+.blank-heading span {color:var(--muted);font-size:12px}
+#blankChoices {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#blankChoices button {height:48px;padding:4px;gap:10px;min-width:0;color:var(--metal);border-color:var(--edge);background:linear-gradient(125deg,var(--wash),#13233d)}
+#blankChoices button:hover {border-color:var(--metal)}
+#blankChoices span {font-size:12px;color:#e3ebfb;white-space:nowrap}
+.stars-3 {--metal:#ffbf97;--edge:#885f50;--wash:#452f30}
+.stars-4 {--metal:#e1eaff;--edge:#647fa1;--wash:#2c405b}
+.stars-5 {--metal:#ffdb80;--edge:#947445;--wash:#473720}
+.blank-symbol {display:grid;place-items:center;flex:none;width:29px;height:34px;border-radius:5px;color:var(--metal);border:1px solid var(--edge);background:var(--wash);font-size:13px}
+.cardlink:has(.blank-symbol) {justify-content:start;gap:5px}
+@media(max-width:490px){
+  #blankChoices button {flex-direction:column;gap:2px;height:56px}
+  #blankPanel {padding:10px}
+}

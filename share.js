@@ -9,6 +9,7 @@ function decodeLineup(value,people,cards){
   if(!value || value.length>320 || !/^(?:\d+\.[01]\.\d+\.\d+(?:\.\d+)?_){6}\d+$/.test(value))return;
   const rows=value.split('_'),budget=Number(rows.pop());
   if(!Number.isSafeInteger(budget))return;
+  const blanks=typeof module!=='undefined'?require('./blank-cards.js'):blankCards;
   const seen=new Set(),used=new Set(),board=[],stages={};
   for(const [i,row] of rows.entries()){
     const [id,grand,normal,extra,stage]=row.split('.').map(Number);
@@ -26,6 +27,11 @@ function decodeLineup(value,people,cards){
     const slot={id:id||null,locked:false,normalLocked:false,extraLocked:false,grand:!!grand,normal:null,extra:null};
     for(const [field,card] of [['normal',normal],['extra',extra]]){
       if(!card)continue;
+      if(blanks.byId.has(card)){
+        slot[field]=blanks.byId.get(card).key;
+        slot[field+'Locked']=true;
+        continue;
+      }
       if(!cards.has(card) || used.has(card))return;
       used.add(card);
       slot[field]=card+'-1';
@@ -76,7 +82,7 @@ function enableSharing(){
     if(!confirm('保存到'+regionLabel+'并新建队伍？\n'+names+'\nCOST 上限 '+team.budget+'。将把所用从者和自有礼装设为持有且参与计算。'))return;
     for(const s of own){
       if(s.id)setStatus('servants',s.id,'use');
-      for(const f of ['normal','extra'])if(s[f])setStatus('equipment',Number(s[f].split('-')[0]),'use');
+      for(const f of ['normal','extra'])if(s[f]&&!blankCards.byKey.has(s[f]))setStatus('equipment',Number(s[f].split('-')[0]),'use');
     }
     save();
     const id=crypto.randomUUID(),namesTaken=new Set(Object.values(library.teams).map(t=>t.name));

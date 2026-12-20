@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0b1225">
   <title>羁绊工坊 · FGO 羁绊配队计算器</title>
   <link rel="icon" href="crystal.svg">
-  <link rel="stylesheet" href="style.css?v=bond-4">
+  <link rel="stylesheet" href="style.css?v=ce-1">
 </head>
 <body>
 <header>
@@ -153,7 +153,13 @@
     <label>星级<select id="pickStars"></select></label>
   </div>
   <div class="bar"><span id="pickCount"></span><button id="removeItem">卸下</button></div>
-  <div id="pickScroll"><div id="choices"></div></div>
+  <div id="pickScroll">
+    <section id="blankPanel" hidden>
+      <div class="blank-heading"><strong>空白礼装</strong><span>羁绊 +0% · 选中后自动锁定</span></div>
+      <div id="blankChoices"></div>
+    </section>
+    <div id="choices"></div>
+  </div>
   <div class="dialog-pages" id="pickPages"></div>
 </dialog>
 <dialog id="teamDialog" aria-labelledby="teamTitle">
@@ -199,18 +205,19 @@
     <div class="bar"><button data-close>取消</button><button id="rosterConfirm" class="primary">确认导入</button></div>
   </section>
 </dialog>
-<script src="catalog.js?v=bond-4"></script>
-<script src="catalog-jp.js?v=bond-4"></script>
-<script src="regions.js?v=bond-4"></script>
-<script src="server.js?v=bond-4"></script>
-<script src="forms.js?v=bond-4"></script>
-<script src="solver.js?v=bond-4"></script>
-<script src="roster.js?v=bond-4"></script>
-<script src="formation.js?v=bond-4"></script>
-<script src="app.js?v=bond-4"></script>
-<script src="batch.js?v=bond-4"></script>
-<script src="backup.js?v=bond-4"></script>
-<script src="share.js?v=bond-4"></script>
-<script src="roster-ui.js?v=bond-4"></script>
+<script src="catalog.js?v=ce-1"></script>
+<script src="catalog-jp.js?v=ce-1"></script>
+<script src="regions.js?v=ce-1"></script>
+<script src="server.js?v=ce-1"></script>
+<script src="forms.js?v=ce-1"></script>
+<script src="solver.js?v=ce-1"></script>
+<script src="roster.js?v=ce-1"></script>
+<script src="blank-cards.js?v=ce-1"></script>
+<script src="formation.js?v=ce-1"></script>
+<script src="app.js?v=ce-1"></script>
+<script src="batch.js?v=ce-1"></script>
+<script src="backup.js?v=ce-1"></script>
+<script src="share.js?v=ce-1"></script>
+<script src="roster-ui.js?v=ce-1"></script>
 </body>
 </html>

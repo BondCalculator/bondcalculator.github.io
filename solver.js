@@ -301,6 +301,10 @@ function recommendSupport(input,fast){
     if(result.error)return result;
     if(!best || rankTeams(result,best)<0)best=result;
   }
+  // Restore reusable placeholder keys without changing the next search branch.
+  if(best)for(const row of best.team){
+    row.cards=row.cards.map(card=>card?.slotKey?{...card,key:card.slotKey}:card);
+  }
   return best||{error:'助战锁定礼装无法同时装备'};
 }
 if(typeof module!=='undefined') module.exports={optimize,tiedTeams,selectStage};
