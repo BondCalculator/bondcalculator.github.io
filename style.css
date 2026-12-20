@@ -418,3 +418,57 @@ body:has(#batchDialog[open],#picker[open]) { overflow:hidden }
   .brand img {width:24px}
   .regions button {min-width:42px;padding:0 6px}
 }
+
+.bond-value {display:block;font-size:12px;color:#ffda94;line-height:1.5;font-weight:500;font-variant-numeric:tabular-nums}
+.entry .bond-value {margin-top:4px}
+.portrait:has(.bond-value) {height:auto;min-height:192px;padding-block:9px;gap:4px}
+#rosterArchive,#rosterChoose {width:100%;color:var(--blue)}
+#rosterDialog {width:min(480px,94vw);max-height:92dvh;overflow:auto}
+#rosterDialog p {margin:12px 0}
+#rosterMessage {font-weight:600}
+#rosterMessage:empty {display:none}
+#rosterRows {border:1px solid var(--line);border-radius:10px;padding:0 12px;margin-bottom:14px;max-height:min(26dvh,220px);overflow:auto;background:var(--field);overscroll-behavior:contain}
+#rosterRows div {display:flex;gap:8px;justify-content:space-between;align-items:center;padding:8px 0;font-size:13px}
+#rosterRows div+div {border-top:1px solid #213452}
+#rosterRows span:last-child {color:var(--gold);white-space:nowrap;font-variant-numeric:tabular-nums}
+#rosterMode {display:block;width:100%;margin:5px 0;font-size:14px}
+#rosterChanges {font-size:14px}
+#rosterChanges.impact {color:var(--gold)}
+#rosterPreview .bar {justify-content:end}
+@media(max-width:430px){
+  #rosterRows div {font-size:12px}
+  #rosterOpen .icon {display:none}
+  #rosterOpen,#batch,#batchExclude {white-space:nowrap;gap:3px}
+  .batch-actions .icon {width:14px}
+}
+
+.bond-actions {display:flex;gap:8px;margin-left:auto}
+.bond-actions:not([hidden]) + .batch-actions {margin-left:0}
+#bondSort {min-width:116px}
+#bondSort[aria-pressed=true] {background:#244e93;color:white;border-color:#689af2}
+#bondFilter.filtered {background:#193763;color:#cae1ff;border-color:#5785ca}
+#bondFilter.filtered::before {content:"";width:6px;height:6px;border-radius:50%;background:#93c9ff}
+#bondDialog .bar {justify-content:flex-end}
+#bondDialog .bar button {width:auto;height:42px;min-width:76px}
+#bondDialog .sub {line-height:1.7}
+#bondScope {margin-bottom:12px}
+@media(max-width:1040px){
+  .bond-actions {margin-left:auto}
+  .filters:has(.bond-actions:not([hidden])) {gap:10px}
+  .filters:has(.bond-actions:not([hidden])) .batch-actions {width:100%}
+  .filters:has(.bond-actions:not([hidden])) .batch-actions button {flex:1}
+}
+@media(max-width:640px){
+  .bond-actions {width:100%;gap:6px}
+  .bond-actions button {flex:1;height:42px;white-space:nowrap}
+  .filters:has(.bond-actions:not([hidden])) {gap:8px}
+}
+
+.bond-counts {padding:4px 12px;border:1px solid var(--line);border-radius:10px;background:var(--field)}
+.bond-counts label {display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:10px;padding:14px 0;font-size:14px;line-height:1.5}
+.bond-counts input {width:18px;height:18px}
+.bond-counts small {display:block;color:var(--muted);margin-top:3px;font-size:12px}
+.bond-counts label+label {border-top:1px solid var(--line)}
+#bondHint {color:var(--gold)}
+.bond-counts b {white-space:nowrap;color:var(--gold)}
+#bondSummary {margin:14px 0 6px;line-height:1.65}

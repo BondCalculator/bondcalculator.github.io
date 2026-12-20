@@ -83,6 +83,10 @@ function build(region,people,cards){
     }
     item.traits=stages[0].traits;
     if(new Set(stages.map(f=>key(f.traits))).size>1)item.stages=stages;
+    // bondGrowth[n-1] is the cumulative total needed to reach rank n.
+    assert(a.bondGrowth.length>=15 && a.bondGrowth.every((p,i,table)=>
+      Number.isSafeInteger(p) && p>(table[i-1]||0)),a.name);
+    item.bondGrowth=a.bondGrowth;
     servants.push(item);
   }
   for(const rows of [servants,equipment])assert(rows.length && new Set(rows.map(v=>v.id)).size===rows.length);

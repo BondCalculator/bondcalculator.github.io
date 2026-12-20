@@ -53,10 +53,19 @@ document.addEventListener('error',e=>{
 function stockCount(){
   const data=inputTeam();
   const count='可用从者 '+mashForms.combine(data.servants).length+' 骑　·　礼装 '+data.cards.length+' 张';
-  $('stockCount').textContent=data.servants.length?count:'前往图鉴添加从者和礼装';
+  const {eligible,excluded}=recommendationPlan().counts;
+  $('stockCount').textContent=!data.servants.length?'前往图鉴添加从者和礼装':
+    excluded?'推荐可用 '+eligible+' 骑 · 羁绊排除 '+excluded+' 骑':count;
   $('owned').textContent=count;
 }
 const inventory={servants:{},equipment:{},...initialSave.inventory};
+function bondLabel(id){
+  return rosterImport.label(inventory.bonds?.[mashForms.key(id)]);
+}
+function bondMarkup(id){
+  const value=bondLabel(id);
+  return value?'<span class="bond-value">'+esc(value)+'</span>':'';
+}
 // Older versions wrote a blank inventory on first visit. Seed it only once.
 if(!inventory.initialized && !Object.keys(inventory.servants).length && !Object.keys(inventory.equipment).length){
   for(const s of catalog.servants)inventory.servants[s.id]='use';
@@ -129,10 +138,18 @@ function dialogPage(id,rows,current,turn){
   next.onclick=()=>turn(current+1);
   return rows.slice(current*pageSize,(current+1)*pageSize);
 }
+let bondOrder=0;
+$('bondSort').onclick=()=>{
+  bondOrder=(bondOrder+1)%rosterImport.sortLabels.length;
+  page=0;
+  renderList();
+};
 function modes(){
  const ce=$('kind').value==='equipment';
  $('show').innerHTML=['全部','持有','未持有','参与计算','不参与计算'].map(x=>'<option>'+x+'</option>').join('');
  $('query').value=$('rarity').value=$('cls').value='';
+ $('rosterOpen').hidden=ce;
+ $('bondActions').hidden=ce;
  $('clsLabel').hidden=ce;page=0;renderList();
 }
 function renderList(){
@@ -143,7 +160,15 @@ function renderList(){
    if(!ce && $('cls').value && classKey(x.cls)!==$('cls').value)return false;
    return matchesStatus(statusOf(kind,x.id),mode);
  });
- if(!ce)filtered=mashForms.combine(filtered,preferredMash());
+ if(!ce){
+   const hasBonds=!!Object.keys(inventory.bonds||{}).length;
+   $('bondSort').disabled=!hasBonds;
+   $('bondSort').textContent=rosterImport.sortLabels[bondOrder];
+   $('bondSort').setAttribute('aria-pressed',String(!!bondOrder));
+   const rules=rosterImport.filterSettings(inventory.bondFilter);
+   $('bondFilter').classList.toggle('filtered',hasBonds && (rules.full||rules.between));
+   filtered=rosterImport.sortByBond(mashForms.combine(filtered,preferredMash()),inventory.bonds,bondOrder);
+ }
  stockCount();
  const size=pageSize,total=Math.max(1,Math.ceil(filtered.length/size));page=Math.min(page,total-1);
  $('quantity').textContent='筛选结果 '+filtered.length+' 项';$('pages').textContent=(page+1)+' / '+total;
@@ -154,7 +179,7 @@ function renderList(){
  const mash=!ce && mashForms.key(x.id)===mashForms.base;
  const edit=mash?'<label>4★'+statePicker(mashForms.base,'四星玛修')+'</label><label>5★'+statePicker(mashForms.five,'五星玛修')+'</label>':statePicker(x.id,x.name);
  const stage=!ce && (!mash || activeServant(x.id))?stagePicker(x):'';
- return '<article class="entry" data-state="'+esc(status||'')+'" data-id="'+x.id+'">'+faceImage(x)+'<div><strong>'+esc(x.name)+'</strong><div class="sub">No.'+x.no+' · '+(classLabel(x.cls)||'礼装')+' · '+x.rarity+'★ · '+x.cost+' COST</div></div><div class="edit">'+stage+edit+'</div>'+(ce&&x.versions.some(v=>v.length)?'<details style="grid-column:1/-1"><summary>羁绊效果</summary>'+[x.versions[1]].map(v=>'<p>满破 · '+v.map(r=>esc(r.detail)+(r.event?'（常规配队按 0 计算）':'')).join('、')+'</p>').join('')+'</details>':'')+'</article>';
+ return '<article class="entry" data-state="'+esc(status||'')+'" data-id="'+x.id+'">'+faceImage(x)+'<div><strong>'+esc(x.name)+'</strong><div class="sub">No.'+x.no+' · '+(classLabel(x.cls)||'礼装')+' · '+x.rarity+'★ · '+x.cost+' COST</div>'+(ce?'':bondMarkup(x.id))+'</div><div class="edit">'+stage+edit+'</div>'+(ce&&x.versions.some(v=>v.length)?'<details style="grid-column:1/-1"><summary>羁绊效果</summary>'+[x.versions[1]].map(v=>'<p>满破 · '+v.map(r=>esc(r.detail)+(r.event?'（常规配队按 0 计算）':'')).join('、')+'</p>').join('')+'</details>':'')+'</article>';
  }).join('')||'<p>没有匹配条目，请调整筛选条件。</p>';
 }
 $('list').onchange=e=>{
@@ -182,8 +207,8 @@ for(let i=0;i<=5;i++)$('rarity').add(new Option(i+' 星',String(i)));
 $('meta').textContent=regionLabel+'图鉴 · '+mashForms.combine(catalog.servants).length+' 骑从者 / '+permanentEquipment.length+' 张常驻羁绊礼装 · Atlas Academy '+catalog.region+' · '+catalog.date+' · 头像 Mooncell、Atlas Academy';
 $('clear').onclick=()=>{for(const id of ['cls','rarity','query'])$(id).value='';$('show').value='全部';page=0;renderList()};
 initializeEditor();
-modes();
 renderBoard();
+modes();
 if(location.hash==='#stock'){
   view(true);
   history.replaceState(null,'',location.pathname+location.search);

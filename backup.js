@@ -29,6 +29,7 @@ $('saveFile').onchange=async e=>{
       alert('此旧存档包含领主洛格雷斯，请先切换到日服导入，以保留完整阵容。');return;
     }
     regions.migrate(data,catalog);
+    if(data.inventory.bonds)data.inventory.bonds=rosterImport.cleanBonds(data.inventory.bonds,catalog.servants);
     // The mini program exports numeric COST, including deliberate values of 17.
     const teams=Object.values(data.library.teams);
     if(teams.every(t=>typeof t.budget==='number'))data.library.budgetVersion=1;

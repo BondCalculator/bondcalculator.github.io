@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0b1225">
   <title>羁绊工坊 · FGO 羁绊配队计算器</title>
   <link rel="icon" href="crystal.svg">
-  <link rel="stylesheet" href="style.css?v=region-1">
+  <link rel="stylesheet" href="style.css?v=bond-4">
 </head>
 <body>
 <header>
@@ -86,7 +86,12 @@
     <div class="bar filters">
       <span id="quantity" role="status"></span>
       <button id="clear" class="link">清除筛选</button>
+      <div class="bond-actions" id="bondActions">
+        <button id="bondSort" title="依次切换高到低、低到高和图鉴原序">按羁绊排序</button>
+        <button id="bondFilter" aria-haspopup="dialog" aria-controls="bondDialog">羁绊筛选</button>
+      </div>
       <div class="batch-actions">
+        <button id="rosterOpen"><i data-icon="upload"></i>导入抓包</button>
         <button id="batchExclude"><i data-icon="ban"></i>批量禁用</button>
         <button id="batch"><i data-icon="check"></i>批量持有</button>
       </div>
@@ -161,18 +166,51 @@
 <dialog id="archives" aria-labelledby="fileTitle">
   <div class="dialog-head"><h2 id="fileTitle">存档管理</h2><button data-close aria-label="关闭"><i data-icon="close"></i></button></div>
   <p>国服与日服的图鉴和队伍分开保存在本机。导入、导出仅针对当前服务器。换设备前请分别导出存档。</p>
+  <button id="rosterArchive"><i data-icon="upload"></i>导入抓包</button>
   <div class="bar"><button id="backup" class="primary"><i data-icon="download"></i>导出存档</button><button id="restore"><i data-icon="upload"></i>导入存档</button><input id="saveFile" type="file" accept=".json" hidden></div>
 </dialog>
-<script src="catalog.js?v=region-1"></script>
-<script src="catalog-jp.js?v=region-1"></script>
-<script src="regions.js?v=region-1"></script>
-<script src="server.js?v=region-1"></script>
-<script src="forms.js?v=region-1"></script>
-<script src="solver.js?v=region-1"></script>
-<script src="formation.js?v=region-1"></script>
-<script src="app.js?v=region-1"></script>
-<script src="batch.js?v=region-1"></script>
-<script src="backup.js?v=region-1"></script>
-<script src="share.js?v=region-1"></script>
+<dialog id="bondDialog" aria-labelledby="bondTitle" aria-describedby="bondScope">
+  <div class="dialog-head"><h2 id="bondTitle">羁绊筛选</h2><button data-close aria-label="关闭"><i data-icon="close"></i></button></div>
+  <p class="sub" id="bondScope">本服队伍共用，按当前队伍预览。</p>
+  <div class="bond-counts">
+    <label><input type="checkbox" id="filterFull" autofocus><span>排除已满羁绊的从者<small>10 级及以上，已达当前上限</small></span><b id="fullCount"></b></label>
+    <label><input type="checkbox" id="filterBetween"><span>排除超过 9 级、未到 10 级的从者<small>刚到 9 级的从者仍可推荐</small></span><b id="betweenCount"></b></label>
+  </div>
+  <p id="bondSummary" role="status"></p>
+  <p id="bondHint" class="sub" hidden></p>
+  <div class="sub">仅影响推荐。保留必带从者，已有阵容、持有和手动禁用状态不变。</div>
+  <div class="bar"><button data-close>取消</button><button id="bondConfirm" class="primary">应用筛选</button></div>
+</dialog>
+<dialog id="rosterDialog" aria-labelledby="rosterTitle">
+  <div class="dialog-head"><h2 id="rosterTitle"></h2><button data-close aria-label="关闭"><i data-icon="close"></i></button></div>
+  <p class="sub">选择从者名单 JSON 或完整响应 TXT。文件只在本机读取，仅保存从者编号、羁绊等级、累计点数和可用的上限信息。原始响应可能含登录信息，请勿分享。导入 TXT 前请核对当前服务器。</p>
+  <button id="rosterChoose"><i data-icon="upload"></i>选择本机文件</button>
+  <input type="file" id="rosterFile" hidden accept=".json,.txt,application/json,text/plain">
+  <p id="rosterMessage" role="status"></p>
+  <section id="rosterPreview" hidden>
+    <div id="rosterRows"></div>
+    <label for="rosterMode">导入方式</label>
+    <select id="rosterMode">
+      <option value="sync">同步持有名单，缺少的设为未持有</option>
+      <option value="merge">仅新增和更新，保留其余从者</option>
+    </select>
+    <p id="rosterChanges" aria-live="polite"></p>
+    <p class="sub">保留礼装库存和已持有从者的禁用设置。导入后可在从者页选择「按羁绊禁用」。</p>
+    <div class="bar"><button data-close>取消</button><button id="rosterConfirm" class="primary">确认导入</button></div>
+  </section>
+</dialog>
+<script src="catalog.js?v=bond-4"></script>
+<script src="catalog-jp.js?v=bond-4"></script>
+<script src="regions.js?v=bond-4"></script>
+<script src="server.js?v=bond-4"></script>
+<script src="forms.js?v=bond-4"></script>
+<script src="solver.js?v=bond-4"></script>
+<script src="roster.js?v=bond-4"></script>
+<script src="formation.js?v=bond-4"></script>
+<script src="app.js?v=bond-4"></script>
+<script src="batch.js?v=bond-4"></script>
+<script src="backup.js?v=bond-4"></script>
+<script src="share.js?v=bond-4"></script>
+<script src="roster-ui.js?v=bond-4"></script>
 </body>
 </html>

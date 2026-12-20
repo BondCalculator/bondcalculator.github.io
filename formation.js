@@ -173,7 +173,7 @@ function renderBoard(){
       '<div class="options">'+crown+'</div><div class="free">不占用 COST</div></article>';
     const s=slot.s,{parts,rate,stage}=stats.rows[i];
     const selector=stagePicker(s,stage,true);
-    const portrait=s?faceImage(s)+'<b>'+esc(s.name)+'</b><small>'+esc(classLabel(s.cls))+'<br>'+s.rarity+'★ · '+s.cost+' COST</small>':
+    const portrait=s?faceImage(s)+'<b>'+esc(s.name)+'</b><small>'+esc(classLabel(s.cls))+'<br>'+s.rarity+'★ · '+s.cost+' COST</small>'+bondMarkup(s.id):
       '<div class="add">'+icon('plus')+'</div>选择从者';
     const ban=s?'<button type="button" data-ban aria-label="快速禁用 '+esc(s.name)+'" title="快速禁用">'+icon('ban')+'</button>':'';
     const formNote=stage?'<div class="stage-note">按'+esc(stage.label)+'计算，请在游戏中使用对应战斗形象。</div>':'';
@@ -211,7 +211,7 @@ function renderChoices(){
   $('choices').innerHTML=dialogPage('pickPages',result,pickPage,turnPicker).map(c=>{
     const meta=person?c:equipmentIndex.get(c.id);
     const notes=person?((classLabel(c.cls)||'')+' · '+c.rarity+'★'):(c.rules.map(r=>r.detail).filter(Boolean)[0]||'');
-    return '<button class="choice" data-key="'+esc(person?c.id:c.key)+'">'+faceImage(meta)+'<span><b>'+esc(c.name)+'</b><small>'+(support?0:meta.cost)+' COST · '+esc(notes)+'</small>'+(support||active(c)?'':'<span class="action">'+(status(c)==='skip'?'取消禁用':'＋ 加入图鉴')+'</span>')+'</span></button>';
+    return '<button class="choice" data-key="'+esc(person?c.id:c.key)+'">'+faceImage(meta)+'<span><b>'+esc(c.name)+'</b><small>'+(support?0:meta.cost)+' COST · '+esc(notes)+'</small>'+(person?bondMarkup(c.id):'')+(support||active(c)?'':'<span class="action">'+(status(c)==='skip'?'取消禁用':'＋ 加入图鉴')+'</span>')+'</span></button>';
   }).join('')||(mashBlocked?'<p>玛修已在队中。请点击她的头像，在原位置切换星级。</p>':'<p>没有可选条目。可调整筛选或前往「我的图鉴」设置库存。</p>');
 }
 function turnPicker(page){
@@ -237,12 +237,16 @@ function applyCrown(index,on){
 function locksForSlot(slot){
   return [slot.normalLocked && slot.normal,slot.grand && slot.extraLocked && slot.extra];
 }
+function recommendationPlan(settings=inventory.bondFilter){
+  const pool=catalog.servants.filter(s=>activeServant(s.id)&&allowedClass(profile().cls,s.cls));
+  return rosterImport.filterPlan(mashForms.combine(pool,preferredMash()),inventory.bonds,board,settings);
+}
 function recommend(){
   cancelFill();
   if(!$('budget').reportValidity())return;
-  const candidates=mashForms.combine(available.servants,preferredMash());
+  const {servants:candidates}=recommendationPlan();
   if(candidates.length<5){
-    $('notice').textContent='当前条件下还需要 '+(5-candidates.length)+' 名可用从者。请点击空位添加或调整筛选。';
+    $('notice').textContent='当前条件下还需要 '+(5-candidates.length)+' 名可用从者。请检查图鉴、职阶和羁绊筛选。';
     $('addStock').hidden=false;return;
   }
   const team=resolvedTeam(),grandSlots=team.slice(0,5).flatMap((s,i)=>s.grand?[i]:[]),support=team[5];
