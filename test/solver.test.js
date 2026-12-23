@@ -48,3 +48,17 @@ test('推荐模式与完整搜索的队员、礼装、加成和排序一致', ()
     assert.deepEqual(recommendations(input, true, limit), recommendations(input, false, limit), 'case '+i);
   }
 });
+
+test('固定队员和15绊组合在多灵基、锁礼装、冠位及低预算下与完整搜索一致',()=>{
+  const mash=catalog.servants.find(s=>s.id===800100);
+  const pool=[mash,...catalog.servants.filter(s=>s.stages).slice(0,2),...catalog.servants.filter(s=>s.id!==mash.id&&!s.stages).slice(0,5)];
+  const cards=catalog.equipment.slice(-7).map(c=>({key:String(c.id),count:1,cost:c.cost,rules:c.versions[1].filter(r=>!r.event)}));
+  for(let i=0;i<72;i++){
+    const servants=pool.map((s,j)=>({...s,bond15:!!((i*79)&(1<<j))}));
+    const locks=[0,3,1,5,2].slice(0,i%6).map(j=>servants[j].id);
+    const data={servants,cards,story:i%4!==0,locks,budget:[38,102,117,134][Math.floor(i/6)%4],
+      grandSlots:i%3?[0]:[],cardLocks:i%2?[[cards[0].key]]:[],full:i%5===0,
+      support:{candidates:cards.slice(-2)}};
+    assert.deepEqual(recommendations(data,true,1),recommendations(data,false,1),'case '+i);
+  }
+});

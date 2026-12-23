@@ -17,6 +17,15 @@ const mashForms = {
     const other=preferred===this.five?this.base:this.five;
     return rows.some(s=>s.id===preferred)?rows.filter(s=>s.id!==other):rows;
   },
+  // Normalize only the search input. Manual edits and shared boards retain
+  // their actual cost, including when a search fails or is cancelled.
+  forRecommendation(pool,board){
+    const servants=this.combine(pool);
+    const mash=servants.find(s=>this.key(s.id)===this.base);
+    const slots=board.slice(0,5).map(slot=>mash && this.key(slot.id)===this.base?
+      {...slot,id:mash.id}:slot);
+    return {servants,slots,locks:slots.map(slot=>slot.locked?slot.id:null)};
+  },
   preferred(team,active){
     const slot=team.board?.find(s=>this.key(s.id)===this.base);
     const id=slot?.id || team.stages?.[this.base] || this.base;

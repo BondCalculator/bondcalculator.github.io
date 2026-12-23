@@ -46,6 +46,7 @@ function setCalculating(active){
 
 function cancelFill(){
   $('alternatives').hidden=true;
+  $('moreTeams').onclick=null;
   worker?.terminate();
   worker=null;
   setCalculating(false);
@@ -213,7 +214,7 @@ function renderChoices(){
     if(person)return (!cls||classKey(meta.cls)===cls) && (support||!board.slice(0,5).some((s,i)=>i!==index&&mashForms.key(s.id)===mashForms.key(c.id)));
     return support?c.key!==board[5][field==='normal'?'extra':'normal']:!used.has(c.key);
   });
-  if(person)result=mashForms.combine(result,preferredMash());
+  if(person)result=mashForms.combine(result,activeServant(mashForms.base)?mashForms.base:preferredMash());
   if(!support)result.sort((a,b)=>(person?mashForms.priorityRank(a.id)-mashForms.priorityRank(b.id):0) || Number(active(b))-Number(active(a)));
   const blanks=person?[]:blankCards.choices(q,stars);
   $('blankPanel').hidden=!blanks.length;
@@ -254,12 +255,13 @@ function locksForSlot(slot){
 function recommendationPlan(settings=inventory.bondFilter){
   const pool=catalog.servants.filter(s=>activeServant(s.id)&&allowedClass(profile().cls,s.cls))
     .map(s=>squad.marked(profile(),s.id)?{...s,bond15:true}:s);
-  return rosterImport.filterPlan(mashForms.combine(pool,preferredMash()),inventory.bonds,board,settings);
+  const {servants,slots,locks}=mashForms.forRecommendation(pool,board);
+  return {...rosterImport.filterPlan(servants,inventory.bonds,slots,settings),locks};
 }
 function recommend(){
   cancelFill();
   if(!$('budget').reportValidity())return;
-  const {servants:candidates}=recommendationPlan();
+  const {servants:candidates,locks}=recommendationPlan();
   if(candidates.length<5){
     $('notice').textContent='当前条件下还需要 '+(5-candidates.length)+' 名可用从者。请检查图鉴、职阶和羁绊筛选。';
     $('addStock').hidden=false;return;
@@ -272,6 +274,8 @@ function recommend(){
     data.team.slice(0,5).forEach((r,i)=>{
       board[i]={...board[i],id:r.s.id,locked:!!board[i].locked,grand:r.grand,normal:r.cards[0]?.key||null,extra:r.cards[1]?.key||null};
     });
+    const mash=board.find(slot=>mashForms.key(slot.id)===mashForms.base);
+    if(mash)profile().stages[mashForms.base]=mash.id;
     const borrowed=data.team[5].cards;
     board[5].normal=borrowed[0]?.key||null;
     board[5].extra=borrowed[1]?.key||null;
@@ -281,6 +285,7 @@ function recommend(){
   function next(){
     $('moreTeams').disabled=true;
     $('moreTeams').textContent='正在查找…';
+    setCalculating(true);
     job.postMessage(null);
   }
   $('variants').replaceChildren();
@@ -291,7 +296,8 @@ function recommend(){
     setCalculating(false);
     if(done){
       $('moreTeams').hidden=true;job.terminate();worker=null;
-      if(found.length===1)$('notice').textContent='当前条件下只有这一组队员达到最高加成。';
+      $('notice').textContent=found.length===1?'当前条件下只有这一组队员达到最高加成。':'同加成阵容已全部列出。';
+      $('moreTeams').onclick=null;
       return;
     }
     if(value.error){cancelFill();$('notice').textContent=value.error;return}
@@ -302,14 +308,14 @@ function recommend(){
     button.onclick=()=>applyTeam(value);
     $('variants').append(button);
     if(found.length===1)applyTeam(value);
-    $('alternatives').hidden=found.length<2;
-    $('moreTeams').disabled=false;$('moreTeams').textContent='继续查找同加成阵容';
-    if(found.length<3)next();
+    $('alternatives').hidden=false;
+    $('moreTeams').disabled=false;
+    $('moreTeams').textContent=found.length===1?'查找同加成阵容':'继续查找同加成阵容';
   };
   job.onerror=()=>{if(job===worker){cancelFill();$('notice').textContent='推荐计算失败，请重试。'}};
   const servants=candidates.map(s=>({...s,...stageInput(s,profile().stages,borrowable)}));
   job.postMessage(blankCards.prepare({...available,servants,story:profile().story===true,budget:Number($('budget').value),full:$('slots').value==='full',
-    cardLocks:board.slice(0,5).map(locksForSlot),locks:board.slice(0,5).map(slot=>slot.locked?slot.id:null),grandSlots,support:{candidates:borrowable,grand:support.grand,locks:locksForSlot(board[5])}}));
+    cardLocks:board.slice(0,5).map(locksForSlot),locks,grandSlots,support:{candidates:borrowable,grand:support.grand,locks:locksForSlot(board[5])}}));
 }
 function saveInventoryChanges(){
   // Keep other saved teams consistent even if they are exported before being opened.

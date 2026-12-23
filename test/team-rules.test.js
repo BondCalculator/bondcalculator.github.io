@@ -48,10 +48,10 @@ test('按队伍保存选项，分享仅携带上阵者的勾选项，旧链接�
   assert(!squad.marked(t,forms.base));
 });
 test('小规模独立穷举校验不同标记、礼装、预算下的推荐及剪枝',()=>{
-  for(let seed=0;seed<36;seed++){
+  for(let seed=0;seed<144;seed++){
     const servants=[forms.base,1,2,3,4,5,6,7].map((id,i)=>servant(id,!!((seed*13) & (1<<i)),(i*5+seed)%4+1));
     const cards=[card('a',9,2),card('b',23,4,[[1]]),card('c',31,3,[[0]]),card('d',50,6,[[2]])];
-    const story=seed%3!==0,budget=11+seed%15,locks=seed%4===0?[2]:[];
+    const story=seed%3!==0,budget=11+seed%15,locks=[forms.base,2,5,1,4].slice(0,Math.floor(seed/4)%6);
     let best=-1;
     for(let b=1;b<256;b++){
       const group=servants.filter((_,i)=>b&(1<<i));

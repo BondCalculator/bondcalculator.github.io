@@ -57,3 +57,21 @@ test('分享按星级还原，拒绝同一队伍的两种玛修',()=>{
   board[1].id=four.id;
   assert.equal(decodeLineup(encodeLineup(board,117),ids,new Set()),undefined);
 });
+
+test('自动推荐按可用四星重映射必带位置，不改动原队伍或礼装',()=>{
+  const board=[{}, {id:five.id,locked:true,normal:'ce',normalLocked:true,grand:true},{},{},{},{}];
+  const original=structuredClone(board);
+  for(const available of [[four,five],[four],[five]]){
+    const {servants,slots,locks}=forms.forRecommendation([...available,...others],board);
+    const selected=available[0];
+    assert.equal(servants.length,5);
+    assert.deepEqual(slots[1],{...board[1],id:selected.id});
+    assert.equal(locks[1],selected.id);
+    const results=[...tiedTeams({...input,servants,locks,story:true},true)];
+    assert.equal(results.length,1);
+    assert.equal(results[0].team[1].s.id,selected.id);
+    assert.equal(results[0].score,80);
+    assert.equal(results[0].cost,cost+selected.cost);
+    assert.deepEqual(board,original);
+  }
+});

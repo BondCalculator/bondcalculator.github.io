@@ -47,14 +47,20 @@ function optimize({servants,cards,budget,full,support,story=false,locks=[],cardL
   }
   const storyMash=story && servants.find(solverRules.mash);
   const mashMarked=!!storyMash?.bond15;
-  const donorCount=servants.filter(s=>s.bond15).length;
-  // Process sources last so ordinary members keep the small cost/mask DP.
-  if(storyMash||donorCount){
-    const order=s=>s===storyMash?2:s.bond15?1:0;
-    servants=[...servants].sort((a,b)=>order(a)-order(b));
-  }
-  const required = servants.filter(s=>s.required).length;
+  // Fixed members go first. Among the optional slots, process donors and
+  // finally Mash last, so only the donor count needs an extra DP dimension.
+  const locked=servants.filter(s=>s.required);
+  const required=locked.length,open=5-required;
   if(required>5) return {error:'必带从者超过五名'};
+  const lockedDonors=locked.filter(s=>s.bond15).length;
+  const lockedMash=!!storyMash?.required;
+  const optionalMash=storyMash&&!lockedMash?storyMash:null;
+  const optional=servants.filter(s=>!s.required && s!==optionalMash);
+  const donors=optional.filter(s=>s.bond15);
+  const earners=optional.filter(s=>!s.bond15);
+  servants=locked.concat(open?earners:[],open?donors:[],open&&optionalMash?[optionalMash]:[]);
+  const lockedCost=locked.reduce((n,s)=>n+s.cost,0);
+  const minCost=lockedCost+servants.slice(required).map(s=>s.cost).sort((a,b)=>a-b).slice(0,open).reduce((a,b)=>a+b,0);
   if(servants.length<5) return {error:'还需要 '+(5-servants.length)+' 名可用从者'};
   if(full && cards.reduce((n,c)=>n+c.count,0)<capacity) return {error:'带满模式需要 '+capacity+' 张队伍礼装'};
   const pinned=new Set(cardLocks.flat().filter(Boolean));
@@ -103,36 +109,60 @@ function optimize({servants,cards,budget,full,support,story=false,locks=[],cardL
       suffix[p]=best;
     }
   }
+  // Enumerate feasible types of remaining seats once, not per loadout.
+  // Only unmarked recipients can earn card bonuses.
+  const plans=[];
+  for(let take=0;take<=(optionalMash && open?1:0);take++){
+    for(let k=0;k<=Math.min(donors.length,open-take);k++){
+      const count=open-take-k;
+      if(count>earners.length)continue;
+      const total=lockedDonors+k+(take && mashMarked?1:0);
+      plans.push({count,mash:take&&!mashMarked,bonus:solverRules.bonus(total,lockedMash||take,mashMarked)});
+    }
+  }
+  const fixedRates=values=>locked.reduce((n,s,i)=>n+(s.bond15?0:values[i]),0);
+  const lockedSupport=canBound?fixedRates(supportBound):0;
+  const lockedRates=new Map();
+  if(canBound)for(const [c,values] of rates)lockedRates.set(c,fixedRates(values));
   function competitive(chosen,remaining){
     if(!canBound || search.score===undefined)return true;
-    // Ignore cost, locks and required servants for an optimistic upper bound.
+    let lockedBound=lockedSupport;
+    if(required){
+      for(const c of chosen)lockedBound+=lockedRates.get(c);
+      if(remaining)lockedBound+=fixedRates(remaining);
+    }
+    if(!open)return lockedBound+plans[0].bonus>=search.score;
+    // Optimistic: a recipient may use a different form for each card.
     const bonus=chosen.map(c=>rates.get(c));
     if(remaining)bonus.push(remaining);
     const top=[0,0,0,0,0];
-    let mashRate=0;
-    for(let i=0;i<servants.length;i++){
-      if(servants[i].bond15)continue;
+    for(let i=required;i<required+earners.length;i++){
       let score=supportBound[i];
       for(const values of bonus)score+=values[i];
-      if(servants[i]===storyMash){mashRate=score;continue}
-      if(score<=top[0])continue;
-      let j=0;
-      while(j<4 && top[j+1]<score){top[j]=top[j+1];j++}
+      if(score<=top[open-1])continue;
+      let j=open-1;
+      while(j>0 && top[j-1]<score){top[j]=top[j-1];j--}
       top[j]=score;
     }
-    // Bound each possible number of donors with the best remaining earners.
-    let regular=top[0]+top[1]+top[2]+top[3]+top[4];
-    for(let k=0;k<=Math.min(5,donorCount);k++){
-      if(regular+solverRules.bonus(k,false,false)>=search.score)return true;
-      if(storyMash && (mashMarked?k>0:k<5)){
-        const withMash=regular+(mashMarked?0:mashRate-top[k]);
-        if(withMash+solverRules.bonus(k,true,mashMarked)>=search.score)return true;
-      }
-      regular-=top[k]||0;
+    let mashRate=0;
+    if(optionalMash&&!mashMarked){
+      const i=servants.length-1;
+      mashRate=supportBound[i];
+      for(const values of bonus)mashRate+=values[i];
+    }
+    for(const plan of plans){
+      let upper=lockedBound+plan.bonus+(plan.mash?mashRate:0);
+      for(let j=0;j<plan.count;j++)upper+=top[j];
+      if(upper>=search.score)return true;
     }
     return false;
   }
+  // Before finding an affordable team retain the cheapest feasible loadout
+  // so the error can still report an exact minimum COST.
+  let cheapest=Infinity;
   function evaluate(loadout,assignment=null,layout=null) {
+    const baseCost=loadout.reduce((n,c)=>n+c.cost,0);
+    if(search && baseCost+minCost>budget && (search.score!==undefined || baseCost+minCost>=cheapest))return;
     if(!assignment && !layout && (pinned.size || lockedIds.size && loadout.some(c=>c.rules.some(r=>r.personal)))){
       const independent=!loadout.some(c=>c.rules.some(r=>r.personal));
       let found=false;
@@ -147,10 +177,14 @@ function optimize({servants,cards,budget,full,support,story=false,locks=[],cardL
       }
       place([],new Set());return;
     }
-    const baseCost=loadout.reduce((n,c)=>n+c.cost,0);
     const dp=Array.from({length:6},()=>new Map());
     dp[0].set(0,{donors:0,score:0,affinities:0,team:[],mask:0,cost:0});
+    // With party-wide cards the locked prefix has exactly one state.
+    // Personal effects still need the full positional assignment search.
+    const seed=canBound?required:0;
+    const prefix=dp[0].get(0);
     for(const candidate of servants) {
+      if(search && search.score!==undefined && !candidate.required && baseCost+lockedCost+candidate.cost>budget)continue;
       const s=selectStage(candidate,loadout,fixed);
       const personal=[], contributions=s.bond15?[]:loadout.map((c,index)=>{
         const common={name:c.name,rate:0,points:0},self={name:c.name,rate:0,points:0};
@@ -170,7 +204,20 @@ function optimize({servants,cards,budget,full,support,story=false,locks=[],cardL
         contributions.push(contribution);
       }
       const commonScore=contributions.reduce((n,r)=>n+r.rate,0);
-      for(let n=5;n>=0;n--) {
+      if(seed && candidate.required){
+        prefix.team.push({s,extra:null,contributions});
+        prefix.score+=commonScore;
+        prefix.affinities+=s.affinities||0;
+        if(prefix.team.length===seed){
+          prefix.cost=lockedCost;
+          prefix.donors=lockedDonors;
+          if(seed===5)prefix.score+=plans[0].bonus;
+          dp[0].clear();
+          dp[seed].set(0,prefix);
+        }
+        continue;
+      }
+      for(let n=5;n>=seed;n--) {
         const states=dp[n];
         if(n<5) for(const prev of states.values()) {
           for(const extra of (assignment?assignment.map((index,pos)=>({index,pos,rate:personal.find(p=>p.index===index)?.rate||0})).filter(p=>locks[p.pos]==null?!lockedIds.has(s.id):locks[p.pos]===s.id):[null,...personal])) {
@@ -179,9 +226,9 @@ function optimize({servants,cards,budget,full,support,story=false,locks=[],cardL
             if(bit & prev.mask) continue;
             const mask=prev.mask|bit,cost=prev.cost+s.cost;
             const donors=prev.donors+(s.bond15?1:0);
-            // Mash comes last. At five members the exact team bonus is final.
+            // Optional Mash comes last. A locked Mash is already in every state.
             const key=(cost*32+mask)*6+(n===4?0:donors);
-            const teamBonus=n===4?solverRules.bonus(donors,candidate===storyMash,mashMarked):0;
+            const teamBonus=n===4?solverRules.bonus(donors,lockedMash||candidate===storyMash,mashMarked):0;
             const score=prev.score+commonScore+(extra?.rate||0)+teamBonus;
             const old=dp[n+1].get(key);
             const affinities=prev.affinities+(s.affinities||0);
@@ -194,6 +241,7 @@ function optimize({servants,cards,budget,full,support,story=false,locks=[],cardL
     }
     for(const entry of dp[5].values()) {
       const cost=baseCost+entry.cost;
+      if(cost<cheapest)cheapest=cost;
       if(search && cost<=budget && (search.score===undefined || entry.score>search.score))search.score=entry.score;
       if(!frontier.has(cost)||rankTeams({...entry,cost},frontier.get(cost))<0)
         frontier.set(cost,{...entry,cost,loadout,assignment,layout});
