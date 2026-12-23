@@ -94,17 +94,16 @@ for(const [id,status] of Object.entries(inventory.servants)){
 }
 delete inventory.beforeExclude;
 const normalized={};
-const priority={skip:1,use:2};
+
 for(const [id,value] of Object.entries(inventory.equipment)){
   const canonical=equipmentAliases.get(Number(id))??Number(id);
   if(!equipmentIndex.has(canonical)||blankCards.byId.has(canonical))continue;
   const old=Array.isArray(value)?(value.some(n=>n>0)?'use':null):value?.status;
-  const status=old==='must'?'use':old;
-  if(priority[status]>(priority[normalized[canonical]?.status]||0))normalized[canonical]={status};
+  if(['must','skip','use'].includes(old))normalized[canonical]={status:'use'};
 }
 inventory.equipment=normalized;
 let page=0, filtered=[],worker;
-const workerURL=URL.createObjectURL(new Blob([rankTeams.toString(),matches.toString(),formsFor.toString(),formRate.toString(),selectStage.toString(),optimize.toString(),recommendSupport.toString(),tiedTeams.toString(),'let suggestions;onmessage=e=>{if(e.data)suggestions=tiedTeams(e.data,true);postMessage(suggestions.next())}'],{type:'text/javascript'}));
+const workerURL=URL.createObjectURL(new Blob([squadRules.toString(),'const solverRules=squadRules();',rankTeams.toString(),matches.toString(),formsFor.toString(),formRate.toString(),selectStage.toString(),optimize.toString(),recommendSupport.toString(),tiedTeams.toString(),'let suggestions;onmessage=e=>{if(e.data)suggestions=tiedTeams(e.data,true);postMessage(suggestions.next())}'],{type:'text/javascript'}));
 function inputTeam(){
   const servants=catalog.servants.filter(s=>inventory.servants[s.id]==='use');
   const cards=borrowable.filter(c=>inventory.equipment[c.id]?.status==='use').map(c=>({...c,count:1}));
@@ -146,7 +145,8 @@ $('bondSort').onclick=()=>{
 };
 function modes(){
  const ce=$('kind').value==='equipment';
- $('show').innerHTML=['全部','持有','未持有','参与计算','不参与计算'].map(x=>'<option>'+x+'</option>').join('');
+ $('batchExclude').hidden=ce;
+ $('show').innerHTML=(ce?['全部','持有','未持有']:['全部','持有','未持有','参与计算','不参与计算']).map(x=>'<option>'+x+'</option>').join('');
  $('query').value=$('rarity').value=$('cls').value='';
  $('rosterOpen').hidden=ce;
  $('bondActions').hidden=ce;
@@ -175,14 +175,19 @@ function renderList(){
  $('previous').disabled=!page;$('next').disabled=page+1>=total;
  $('list').innerHTML=filtered.slice(page*size,(page+1)*size).map(x=>{
  const status=statusOf(kind,x.id);
- const statePicker=(id,label)=>'<select data-state-id="'+id+'" aria-label="'+esc(label)+'状态">'+Object.entries(statusLabels).map(([v,n])=>'<option value="'+v+'" '+(statusOf(kind,id)===v?'selected':'')+'>'+n+'</option>').join('')+'</select>';
+ const statePicker=(id,label)=>'<select data-state-id="'+id+'" aria-label="'+esc(label)+'状态">'+Object.entries(ce?{'':'未持有',use:'持有'}:statusLabels).map(([v,n])=>'<option value="'+v+'" '+(statusOf(kind,id)===v?'selected':'')+'>'+n+'</option>').join('')+'</select>';
  const mash=!ce && mashForms.key(x.id)===mashForms.base;
  const edit=mash?'<label>4★'+statePicker(mashForms.base,'四星玛修')+'</label><label>5★'+statePicker(mashForms.five,'五星玛修')+'</label>':statePicker(x.id,x.name);
+ const maxControl=!ce&&status?'<label class="max-bond"><input type="checkbox" data-max-id="'+x.id+'" '+(squad.marked(profile(),x.id)?'checked':'')+'>当前队伍 · 15 绊</label>':'';
  const stage=!ce && (!mash || activeServant(x.id))?stagePicker(x):'';
- return '<article class="entry" data-state="'+esc(status||'')+'" data-id="'+x.id+'">'+faceImage(x)+'<div><strong>'+esc(x.name)+'</strong><div class="sub">No.'+x.no+' · '+(classLabel(x.cls)||'礼装')+' · '+x.rarity+'★ · '+x.cost+' COST</div>'+(ce?'':bondMarkup(x.id))+'</div><div class="edit">'+stage+edit+'</div>'+(ce&&x.versions.some(v=>v.length)?'<details style="grid-column:1/-1"><summary>羁绊效果</summary>'+[x.versions[1]].map(v=>'<p>满破 · '+v.map(r=>esc(r.detail)+(r.event?'（常规配队按 0 计算）':'')).join('、')+'</p>').join('')+'</details>':'')+'</article>';
+ return '<article class="entry" data-state="'+esc(status||'')+'" data-id="'+x.id+'">'+faceImage(x)+'<div><strong>'+esc(x.name)+'</strong><div class="sub">No.'+x.no+' · '+(classLabel(x.cls)||'礼装')+' · '+x.rarity+'★ · '+x.cost+' COST</div>'+(ce?'':bondMarkup(x.id))+'</div><div class="edit">'+stage+edit+maxControl+'</div>'+(ce&&x.versions.some(v=>v.length)?'<details style="grid-column:1/-1"><summary>羁绊效果</summary>'+[x.versions[1]].map(v=>'<p>满破 · '+v.map(r=>esc(r.detail)+(r.event?'（常规配队按 0 计算）':'')).join('、')+'</p>').join('')+'</details>':'')+'</article>';
  }).join('')||'<p>没有匹配条目，请调整筛选条件。</p>';
 }
 $('list').onchange=e=>{
+ if(e.target.dataset.maxId){
+   squad.setMarked(profile(),Number(e.target.dataset.maxId),e.target.checked);
+   cancelFill();persistTeam();renderList();return;
+ }
  if(changeStage(e)){renderList();return}
  const kind=$('kind').value,id=e.target.dataset.stateId;
  setStatus(kind,id,e.target.value);

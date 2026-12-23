@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0b1225">
   <title>羁绊工坊 · FGO 羁绊配队计算器</title>
   <link rel="icon" href="crystal.svg">
-  <link rel="stylesheet" href="style.css?v=ce-1">
+  <link rel="stylesheet" href="style.css?v=team-1">
 </head>
 <body>
 <header>
@@ -54,6 +54,11 @@
       <label>COST 上限<input id="budget" type="number" autocomplete="off" min="0" step="1" value="117" required inputmode="numeric"></label>
       <label>推荐礼装<select id="slots"><option value="auto">按预算择优</option><option value="full">带满所有礼装位</option></select></label>
       <button class="primary" id="solve"><i data-icon="magic"></i><span>推荐填充阵容</span></button>
+      <div class="team-bonuses">
+        <label><input type="checkbox" id="story">是否主线</label>
+        <span>玛修在队时，其他队员羁绊 +20%</span>
+        <span>15 绊从者自身不计，其他队员羁绊 +25%</span>
+      </div>
     </div>
     <div id="feedback"><span role="status" id="notice"></span><button id="addStock" class="link" hidden>去图鉴添加 →</button></div>
     <div class="lineup bar">
@@ -103,7 +108,7 @@
 </main>
 <dialog id="shareDialog" aria-labelledby="shareTitle">
   <div class="dialog-head"><h2 id="shareTitle">分享当前阵容</h2><button data-close aria-label="关闭"><i data-icon="close"></i></button></div>
-  <p>链接仅包含服务器、从者、灵基、礼装、冠位和 COST 上限。打开链接后可另存为新队伍。</p>
+  <p>链接仅包含服务器、从者、灵基、礼装、冠位、主线和上阵队员的 15 绊选项及 COST 上限。打开链接后可另存为新队伍。</p>
   <input id="shareUrl" aria-label="阵容链接" readonly>
   <div class="bar"><span id="shareStatus" role="status"></span><button id="copyUrl" class="primary">复制链接</button></div>
 </dialog>
@@ -184,7 +189,7 @@
   </div>
   <p id="bondSummary" role="status"></p>
   <p id="bondHint" class="sub" hidden></p>
-  <div class="sub">仅影响推荐。保留必带从者，已有阵容、持有和手动禁用状态不变。</div>
+  <div class="sub">仅影响推荐。保留必带及手动标记为 15 绊的从者，已有阵容、持有和手动禁用状态不变。</div>
   <div class="bar"><button data-close>取消</button><button id="bondConfirm" class="primary">应用筛选</button></div>
 </dialog>
 <dialog id="rosterDialog" aria-labelledby="rosterTitle">
@@ -205,19 +210,20 @@
     <div class="bar"><button data-close>取消</button><button id="rosterConfirm" class="primary">确认导入</button></div>
   </section>
 </dialog>
-<script src="catalog.js?v=ce-1"></script>
-<script src="catalog-jp.js?v=ce-1"></script>
-<script src="regions.js?v=ce-1"></script>
-<script src="server.js?v=ce-1"></script>
-<script src="forms.js?v=ce-1"></script>
-<script src="solver.js?v=ce-1"></script>
-<script src="roster.js?v=ce-1"></script>
-<script src="blank-cards.js?v=ce-1"></script>
-<script src="formation.js?v=ce-1"></script>
-<script src="app.js?v=ce-1"></script>
-<script src="batch.js?v=ce-1"></script>
-<script src="backup.js?v=ce-1"></script>
-<script src="share.js?v=ce-1"></script>
-<script src="roster-ui.js?v=ce-1"></script>
+<script src="catalog.js?v=team-1"></script>
+<script src="catalog-jp.js?v=team-1"></script>
+<script src="regions.js?v=team-1"></script>
+<script src="server.js?v=team-1"></script>
+<script src="forms.js?v=team-1"></script>
+<script src="team-rules.js?v=team-1"></script>
+<script src="solver.js?v=team-1"></script>
+<script src="roster.js?v=team-1"></script>
+<script src="blank-cards.js?v=team-1"></script>
+<script src="formation.js?v=team-1"></script>
+<script src="app.js?v=team-1"></script>
+<script src="batch.js?v=team-1"></script>
+<script src="backup.js?v=team-1"></script>
+<script src="share.js?v=team-1"></script>
+<script src="roster-ui.js?v=team-1"></script>
 </body>
 </html>

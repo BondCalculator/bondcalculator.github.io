@@ -138,7 +138,7 @@ const rosterImport=(()=>{
     const counts={full:0,between:0,unknown:0,kept:0};
     const servants=rows.filter(s=>{
       const reason=disableReason(s,bonds?.[s.variantOf||s.id]);
-      if(!reason)return true;
+      if(!reason||s.bond15)return true;
       counts[reason]++;
       if(!rules[reason])return true;
       if(!required.has(s.id))return false;

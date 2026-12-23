@@ -53,9 +53,15 @@ const mashForms = {
     else return false;
     return true;
   },
+  priority:[504500,604200,500800,501900,2800100],
+  priorityRank(id){
+    const i=this.priority.indexOf(id);
+    return i<0?this.priority.length:i;
+  },
   matches(item,query){
     query=query.normalize('NFKC').toLowerCase();
-    return !query || item.name.normalize('NFKC').toLowerCase().includes(query) || String(item.no)===query ||
+    const nickname=['c呆','杀狐','梅林','孔明','奥博龙'][this.priorityRank(item.id)];
+    return !query || nickname===query || item.name.normalize('NFKC').toLowerCase().includes(query) || String(item.no)===query ||
       !!(item.aliases && item.aliases.includes(query)) ||
       (item.id===this.base && '四星玛修'.includes(query));
   },

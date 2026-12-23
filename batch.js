@@ -3,8 +3,7 @@
   const dialog=$('batchDialog');
   const changes=new Map();
   let kind,mode,entries,visible,fromBoard,current;
-  $('batchStatus').innerHTML=$('show').innerHTML;
-  $('batchStatus').firstElementChild.textContent='全部状态';
+
   $('batchClass').innerHTML=$('cls').innerHTML;
   $('batchRarity').innerHTML=$('rarity').innerHTML;
 
@@ -12,6 +11,7 @@
     fromBoard=planner;
     kind=planner?'servants':$('kind').value;
     const servants=kind==='servants';
+    $('batchStatus').innerHTML=(servants?['全部状态','持有','未持有','参与计算','不参与计算']:['全部状态','持有','未持有']).map(s=>'<option>'+s+'</option>').join('');
     changes.clear();
     entries=(servants?catalog.servants:permanentEquipment).map(item=>({
       id:String(item.id),item,state:statusOf(kind,item.id)
@@ -31,7 +31,7 @@
     $('skipMode').setAttribute('aria-pressed',String(mode==='skip'));
     $('missingMode').setAttribute('aria-pressed',String(mode===''));
     $('batchHint').textContent=mode==='own'
-      ?'勾选表示持有。已持有的条目保留原有的计算设置。'
+      ?kind==='equipment'?'勾选表示持有，取消勾选表示未持有。':'勾选表示持有。已持有的条目保留原有的计算设置。'
       :mode==='skip'?'勾选后仍然持有，但不参与计算。取消勾选可恢复参与。'
       :'勾选后设为未持有。取消勾选后持有并参与计算。';
     $('changesOnly').checked=false;
@@ -57,7 +57,7 @@
     $('batchSave').disabled=!changes.size;
   }
   function statusText(entry){
-    const names={'':'未持有',use:'参与计算',skip:'不参与计算'};
+    const names={'':'未持有',use:kind==='equipment'?'持有':'参与计算',skip:'不参与计算'};
     return names[entry.state]+(changes.has(entry.id)?' → '+names[draft(entry)]:'');
   }
   function renderBatch(){

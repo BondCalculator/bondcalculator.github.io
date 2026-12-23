@@ -1,3 +1,4 @@
+const solverRules=typeof module!=='undefined'?require('./team-rules.js'):squad;
 function rankTeams(a,b){
   return b.score-a.score || a.affinities-b.affinities || b.cost-a.cost;
 }
@@ -28,7 +29,7 @@ function selectStage(s,own,support){
   }
   return {...s,traits:best.traits,stage:best,affinities:best.affinities??s.affinities};
 }
-function optimize({servants,cards,budget,full,support,locks=[],cardLocks=[],grandSlot=-1,grandSlots=grandSlot<0?[]:[grandSlot]}, search=null) {
+function optimize({servants,cards,budget,full,support,story=false,locks=[],cardLocks=[],grandSlot=-1,grandSlots=grandSlot<0?[]:[grandSlot]}, search=null) {
   const fixed=[];
   for(const c of support?.cards || []) fixed.push({...c,borrowed:true});
   const crowns=grandSlots.length;
@@ -43,6 +44,14 @@ function optimize({servants,cards,budget,full,support,locks=[],cardLocks=[],gran
     if(base.required && variant.required)return {error:'四星和五星玛修不能同时出战'};
     const omit=servants.indexOf(variant.required?base:variant);
     servants=servants.filter((_,i)=>i!==omit);
+  }
+  const storyMash=story && servants.find(solverRules.mash);
+  const mashMarked=!!storyMash?.bond15;
+  const donorCount=servants.filter(s=>s.bond15).length;
+  // Process sources last so ordinary members keep the small cost/mask DP.
+  if(storyMash||donorCount){
+    const order=s=>s===storyMash?2:s.bond15?1:0;
+    servants=[...servants].sort((a,b)=>order(a)-order(b));
   }
   const required = servants.filter(s=>s.required).length;
   if(required>5) return {error:'必带从者超过五名'};
@@ -100,15 +109,28 @@ function optimize({servants,cards,budget,full,support,locks=[],cardLocks=[],gran
     const bonus=chosen.map(c=>rates.get(c));
     if(remaining)bonus.push(remaining);
     const top=[0,0,0,0,0];
+    let mashRate=0;
     for(let i=0;i<servants.length;i++){
+      if(servants[i].bond15)continue;
       let score=supportBound[i];
       for(const values of bonus)score+=values[i];
+      if(servants[i]===storyMash){mashRate=score;continue}
       if(score<=top[0])continue;
       let j=0;
       while(j<4 && top[j+1]<score){top[j]=top[j+1];j++}
       top[j]=score;
     }
-    return top[0]+top[1]+top[2]+top[3]+top[4]>=search.score;
+    // Bound each possible number of donors with the best remaining earners.
+    let regular=top[0]+top[1]+top[2]+top[3]+top[4];
+    for(let k=0;k<=Math.min(5,donorCount);k++){
+      if(regular+solverRules.bonus(k,false,false)>=search.score)return true;
+      if(storyMash && (mashMarked?k>0:k<5)){
+        const withMash=regular+(mashMarked?0:mashRate-top[k]);
+        if(withMash+solverRules.bonus(k,true,mashMarked)>=search.score)return true;
+      }
+      regular-=top[k]||0;
+    }
+    return false;
   }
   function evaluate(loadout,assignment=null,layout=null) {
     if(!assignment && !layout && (pinned.size || lockedIds.size && loadout.some(c=>c.rules.some(r=>r.personal)))){
@@ -127,10 +149,10 @@ function optimize({servants,cards,budget,full,support,locks=[],cardLocks=[],gran
     }
     const baseCost=loadout.reduce((n,c)=>n+c.cost,0);
     const dp=Array.from({length:6},()=>new Map());
-    dp[0].set(0,{score:0,affinities:0,team:[],mask:0,cost:0});
+    dp[0].set(0,{donors:0,score:0,affinities:0,team:[],mask:0,cost:0});
     for(const candidate of servants) {
       const s=selectStage(candidate,loadout,fixed);
-      const personal=[], contributions=loadout.map((c,index)=>{
+      const personal=[], contributions=s.bond15?[]:loadout.map((c,index)=>{
         const common={name:c.name,rate:0,points:0},self={name:c.name,rate:0,points:0};
         for(const r of c.rules) if(matches(r,s)) {
           const target=r.personal?self:common;
@@ -139,7 +161,7 @@ function optimize({servants,cards,budget,full,support,locks=[],cardLocks=[],gran
         if(self.rate || self.points) personal.push({index,...self});
         return common;
       });
-      for(const c of fixed) {
+      if(!s.bond15)for(const c of fixed) {
         const contribution={name:c.name+(c.borrowed?'（助战）':'（冠位）'),rate:0,points:0};
         for(const r of c.rules) if(matches(r,s) && !r.personal) {
           contribution.rate+=c.borrowed?(r.supportRate??r.rate):r.rate;
@@ -155,12 +177,16 @@ function optimize({servants,cards,budget,full,support,locks=[],cardLocks=[],gran
             if(assignment && prev.mask & (1<<extra.pos))continue;
             const bit=assignment?1<<extra.pos:extra?1<<extra.index:0;
             if(bit & prev.mask) continue;
-            const mask=prev.mask|bit,cost=prev.cost+s.cost,key=cost*32+mask;
-            const score=prev.score+commonScore+(extra?.rate||0);
+            const mask=prev.mask|bit,cost=prev.cost+s.cost;
+            const donors=prev.donors+(s.bond15?1:0);
+            // Mash comes last. At five members the exact team bonus is final.
+            const key=(cost*32+mask)*6+(n===4?0:donors);
+            const teamBonus=n===4?solverRules.bonus(donors,candidate===storyMash,mashMarked):0;
+            const score=prev.score+commonScore+(extra?.rate||0)+teamBonus;
             const old=dp[n+1].get(key);
             const affinities=prev.affinities+(s.affinities||0);
             if(old && (old.score>score || old.score===score && old.affinities<=affinities))continue;
-            dp[n+1].set(key,{score,affinities,cost,mask,team:[...prev.team,{s,extra,contributions}]});
+            dp[n+1].set(key,{donors,score,affinities,cost,mask,team:[...prev.team,{s,extra,contributions}]});
           }
         }
         if(s.required) states.clear();
@@ -223,6 +249,7 @@ function optimize({servants,cards,budget,full,support,locks=[],cardLocks=[],gran
   if(!tiers.length)return {error:'礼装锁定条件无法同时满足'};
   if(!best) return {error:'当前配置最低需要 '+tiers[0].cost+' COST',tiers};
   const free=best.loadout.map((_,i)=>i).filter(i=>!(best.mask & (1<<i)));
+  const members=best.team.map(row=>row.s);
   const team=best.team.map(({s,extra,contributions})=>{
     const index=extra?.index??free.shift();
     const parts=contributions.map((r,i)=>{
@@ -231,6 +258,7 @@ function optimize({servants,cards,budget,full,support,locks=[],cardLocks=[],gran
         if(rule.personal && matches(rule,s)){value.rate+=rule.rate;value.points+=rule.points;}
       return value;
     }).filter(r=>r.rate||r.points);
+    parts.push(...solverRules.parts(s,members,story));
     const card=best.loadout[index];
     return {s,cards:card?.pair||(card?[card]:[]),grand:!!card?.pair,parts,rate:parts.reduce((n,r)=>n+r.rate,0)};
   });

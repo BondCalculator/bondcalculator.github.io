@@ -489,3 +489,29 @@ body:has(#batchDialog[open],#picker[open]) { overflow:hidden }
   #blankChoices button {flex-direction:column;gap:2px;height:56px}
   #blankPanel {padding:10px}
 }
+
+.team-bonuses {grid-column:1/-1;display:flex;align-items:center;flex-wrap:wrap;gap:8px 18px;padding-top:10px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
+.team-bonuses label {display:flex;align-items:center;gap:7px;min-height:32px;white-space:nowrap;color:var(--text);font-weight:600}
+.team-bonuses input[type=checkbox] {width:17px;height:17px}
+.team-bonuses label:has(:checked),.max-bond:has(:checked),.choice .donor-note {color:var(--gold)}
+.team-bonuses span+span {margin-left:auto}
+.member .options {container-type:inline-size;gap:3px;padding:4px 0}
+.member .options label {white-space:nowrap;gap:4px}
+.entry .edit .max-bond {font-size:13px;min-height:28px}
+@media(max-width:850px){
+  .team-bonuses {display:grid;grid-template-columns:auto 1fr;gap:3px 10px;font-size:12px}
+  .team-bonuses span+span {grid-column:1/-1;margin-left:0}
+}
+@media(max-width:400px){
+  .member .options label {font-size:12px}
+  .member .options [data-ban] {width:23px;min-width:23px;padding:0}
+}
+@container (max-width:140px){
+  .member .options label {font-size:12px;gap:2px}
+  .member .options [data-ban] {width:21px;min-width:21px}
+}
+@container (max-width:118px){
+  .member .options label {font-size:11px}
+  .member .options input[type=checkbox] {width:13px;height:13px}
+  .member .options [data-ban] {width:18px;min-width:18px}
+}

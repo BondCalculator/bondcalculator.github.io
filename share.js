@@ -1,12 +1,21 @@
 // Same six rows and COST as the mini program. Never serialize inventory, names or locks.
-function encodeLineup(board,budget,stages={}){
+function encodeLineup(board,budget,stages={},team={}){
   const rows=board.map(slot=>[slot.id||0,+!!slot.grand,
     ...['normal','extra'].map(f=>slot[f]?Number(slot[f].split('-')[0]):0),
     ...(slot.id && slot.id!==800100 && stages[slot.id]?[stages[slot.id]]:[])].join('.'));
-  return [...rows,budget].join('_');
+  const rules=typeof module!=='undefined'?require('./team-rules.js'):squad;
+  // Encode only explicit switches for the five visible slots, never imported records.
+  let flags=team.story?32:0;
+  board.slice(0,5).forEach((slot,i)=>{if(slot.id && rules.marked(team,slot.id))flags|=1<<i});
+  return [...rows,budget].join('_')+(flags?'~'+flags:'');
 }
 function decodeLineup(value,people,cards){
-  if(!value || value.length>320 || !/^(?:\d+\.[01]\.\d+\.\d+(?:\.\d+)?_){6}\d+$/.test(value))return;
+  if(typeof value!=='string'||value.length>320)return;
+  const suffix=value.match(/~([1-9]\d?)$/);
+  const flags=suffix?Number(suffix[1]):0;
+  if(flags>63)return;
+  if(suffix)value=value.slice(0,suffix.index);
+  if(!value || !/^(?:\d+\.[01]\.\d+\.\d+(?:\.\d+)?_){6}\d+$/.test(value))return;
   const rows=value.split('_'),budget=Number(rows.pop());
   if(!Number.isSafeInteger(budget))return;
   const blanks=typeof module!=='undefined'?require('./blank-cards.js'):blankCards;
@@ -39,14 +48,22 @@ function decodeLineup(value,people,cards){
     board.push(slot);
   }
   const forms=typeof module!=='undefined'?require('./forms.js'):mashForms;
-  if(seen.size && !forms.conflict(board))return {board,budget,stages};
+  if(!seen.size||forms.conflict(board))return;
+  const team={board,budget,stages};
+  if(flags&32)team.story=true;
+  for(let i=0;i<5;i++)if(flags&(1<<i)){
+    if(!board[i].id)return;
+    if(!team.bond15)team.bond15=[];
+    team.bond15.push(forms.key(board[i].id));
+  }
+  return team;
 }
 function enableSharing(){
   $('shareTeam').onclick=()=>{
     if(!$('budget').reportValidity())return;
     const url=new URL(location.href);
     url.search='?server='+region;
-    url.hash='lineup='+encodeLineup(board,Number($('budget').value),profile().stages);
+    url.hash='lineup='+encodeLineup(board,Number($('budget').value),profile().stages,profile());
     $('shareUrl').value=url.href;
     $('shareStatus').textContent='';
     $('shareDialog').showModal();

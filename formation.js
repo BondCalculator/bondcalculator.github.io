@@ -28,6 +28,7 @@ function selectTeam(id){
   $('source').replaceChildren(...Object.entries(library.teams).map(([key,t])=>new Option(t.name,key)));
   $('source').value=id;library.active=id;
   const t=profile();
+  $('story').checked=t.story===true;
   t.stages=mashForms.savedStages(t.stages,catalog.servants,t.board);
   t.cls=grandGroup(t.cls)||'';$('teamClass').value=t.cls||'';$('teamName').value=t.name;$('budget').value=t.budget??$('budget').defaultValue;$('slots').value=t.slots==='full'?'full':'auto';
 }
@@ -57,7 +58,7 @@ function setupBoard(){
   board=boards[source];
   available=inputTeam();
   available.servants=available.servants.filter(s=>allowedClass(profile().cls,s.cls))
-    .map(s=>s.stages?{...s,stageId:profile().stages[s.id]||0}:s);
+    .map(s=>({...s,bond15:squad.marked(profile(),s.id),stageId:profile().stages[s.id]||0}));
   items=new Map(available.cards.map(c=>[c.key,c]));
   borrowCards=new Map(borrowable.map(card=>[card.key,card]));
   for(const card of blankCards.cards){
@@ -97,7 +98,8 @@ function stageInput(s,stages,equipment){
   }
   return result;
 }
-function currentStats(team){
+function currentStats(team,story=profile().story){
+  const members=team.slice(0,5).map(slot=>slot.s).filter(Boolean);
   const equipment=slot=>[slot.normal,slot.extra].filter(Boolean);
   const own=team.slice(0,5).filter(slot=>slot.s).flatMap(equipment);
   const support=team[5]?equipment(team[5]):[];
@@ -107,7 +109,7 @@ function currentStats(team){
     const selected=slot.s && selectStage(slot.s,own,support);
     if(index<5 && slot.s){
       cost+=slot.s.cost+Math.max(slot.normal?.cost||0,slot.extra?.cost||0);
-      team.forEach((owner,j)=>{
+      if(!slot.s.bond15)team.forEach((owner,j)=>{
         if(j!==5 && !owner.s)return;
         for(const c of [owner.normal,owner.extra].filter(Boolean)){
           for(const r of c.rules){
@@ -118,6 +120,7 @@ function currentStats(team){
         }
       });
     }
+    if(index<5 && slot.s)parts.push(...squad.parts(slot.s,members,story));
     const rate=parts.reduce((sum,r)=>sum+r.rate,0);
     total+=rate;
     return {rate,parts,stage:selected?.stage};
@@ -170,7 +173,7 @@ function renderBoard(){
         (card?.blank?'<b class="blank-symbol stars-'+card.rarity+'">'+card.rarity+'★</b>':card?faceImage(equipmentIndex.get(card.id)):icon('card'))+
         '<span>'+(card?.blank?'空白礼装':esc(title))+'</span></button>'+lock+'</div>';
     }
-    const crown='<label class="crown"><input type="checkbox" '+(support?'id="supportGrand"':'data-grand')+(slot.grand?' checked':'')+'>冠位'+(support?'助战':'从者')+'</label>';
+    const crown='<label class="crown"><input type="checkbox" '+(support?'id="supportGrand"':'data-grand aria-label="冠位从者" title="冠位从者"')+(slot.grand?' checked':'')+'>冠位'+(support?'助战':'')+'</label>';
     const lock='<label><input data-lock type="checkbox" '+(slot.locked?'checked ':'')+(slot.s?'':'disabled')+'>必带</label>';
     const heading='<div class="member-heading"><b>'+role+'</b>'+(support?'<small>0 COST</small>':lock)+'</div>';
     if(support)return '<article class="member support" data-slot="5">'+heading+
@@ -182,10 +185,11 @@ function renderBoard(){
       '<div class="add">'+icon('plus')+'</div>选择从者';
     const ban=s?'<button type="button" data-ban aria-label="快速禁用 '+esc(s.name)+'" title="快速禁用">'+icon('ban')+'</button>':'';
     const formNote=stage?'<div class="stage-note">按'+esc(stage.label)+'计算，请在游戏中使用对应战斗形象。</div>':'';
-    const detail=parts.map(r=>'<div>'+esc(r.name)+' +'+r.rate+'%'+(r.points?' +'+r.points+' 点':'')+'</div>').join('')||'无加成';
+    const maxControl=s?'<label class="max-bond"><input type="checkbox" data-max-bond '+(s.bond15?'checked':'')+'>15 绊</label>':'';
+    const detail=s?.bond15?'自身不计羁绊，其他可获羁绊的队员各 +25%。':parts.map(r=>'<div>'+esc(r.name)+' +'+r.rate+'%'+(r.points?' +'+r.points+' 点':'')+'</div>').join('')||'无加成';
     return '<article class="member" data-slot="'+i+'">'+heading+
       '<button class="portrait" data-field="id">'+portrait+'</button>'+selector+equip('normal')+(slot.grand?equip('extra'):'')+
-      '<div class="options">'+crown+ban+'</div><details '+(open.includes(String(i))?'open':'')+'><summary>羁绊 <b>+'+rate+'%</b>'+icon('down')+'</summary>'+formNote+detail+'</details></article>';
+      '<div class="options">'+crown+maxControl+ban+'</div><details '+(open.includes(String(i))?'open':'')+'><summary>羁绊 <b>+'+rate+'%</b>'+icon('down')+'</summary>'+formNote+detail+'</details></article>';
   }).join('')+'</div>';
   if(focusIndex>=0){
     const row=$('result').querySelector('[data-slot="'+focusSlot+'"]');
@@ -194,7 +198,7 @@ function renderBoard(){
 }
 function renderChoices(){
   const {index,field}=editing,person=field==='id',support=index===5;
-  const candidates=person?catalog.servants.filter(s=>allowedClass(profile().cls,s.cls)):borrowable;
+  const candidates=person?catalog.servants.filter(s=>inventory.servants[s.id]&&allowedClass(profile().cls,s.cls)):borrowable;
   const status=c=>person?inventory.servants[c.id]:inventory.equipment[c.id]?.status;
   const active=c=>status(c)==='use';
   const q=$('findItem').value.trim().toLowerCase(),cls=$('pickClass').value,stars=$('pickStars').value;
@@ -210,18 +214,18 @@ function renderChoices(){
     return support?c.key!==board[5][field==='normal'?'extra':'normal']:!used.has(c.key);
   });
   if(person)result=mashForms.combine(result,preferredMash());
-  if(!support)result.sort((a,b)=>Number(active(b))-Number(active(a)));
+  if(!support)result.sort((a,b)=>(person?mashForms.priorityRank(a.id)-mashForms.priorityRank(b.id):0) || Number(active(b))-Number(active(a)));
   const blanks=person?[]:blankCards.choices(q,stars);
   $('blankPanel').hidden=!blanks.length;
   $('blankChoices').innerHTML=blanks.map(c=>
     '<button class="stars-'+c.rarity+'" data-key="'+c.key+'" aria-label="'+c.name+'，'+(support?0:c.cost)+' COST">'+
       '<b>'+c.rarity+'★</b><span>'+(support?0:c.cost)+' COST</span></button>').join('');
   const mashBlocked=person && !result.length && mashForms.blocked(board,index,q);
-  $('pickCount').textContent=(result.length+blanks.length)+' 项'+(support?' · 助战不消耗库存':person?' · 选择后将参与计算':'');
+  $('pickCount').textContent=(result.length+blanks.length)+' 项'+(support?' · 助战不消耗库存':person?' · 仅持有，选择后参与计算':'');
   $('choices').innerHTML=dialogPage('pickPages',result,pickPage,turnPicker).map(c=>{
     const meta=person?c:equipmentIndex.get(c.id);
     const notes=person?((classLabel(c.cls)||'')+' · '+c.rarity+'★'):(c.rules.map(r=>r.detail).filter(Boolean)[0]||'');
-    return '<button class="choice" data-key="'+esc(person?c.id:c.key)+'">'+faceImage(meta)+'<span><b>'+esc(c.name)+'</b><small>'+(support?0:meta.cost)+' COST · '+esc(notes)+'</small>'+(person?bondMarkup(c.id):'')+(support||active(c)?'':'<span class="action">'+(status(c)==='skip'?'取消禁用':'＋ 加入图鉴')+'</span>')+'</span></button>';
+    return '<button class="choice" data-key="'+esc(person?c.id:c.key)+'">'+faceImage(meta)+'<span><b>'+esc(c.name)+'</b><small>'+(support?0:meta.cost)+' COST · '+esc(notes)+'</small>'+(person?bondMarkup(c.id)+(squad.marked(profile(),c.id)?'<small class="donor-note">15 绊 · 队友 +25%</small>':''):'')+(support||active(c)?'':'<span class="action">'+(status(c)==='skip'?'取消禁用':'＋ 加入图鉴')+'</span>')+'</span></button>';
   }).join('')||(blanks.length?'':mashBlocked?'<p>玛修已在队中。请点击她的头像，在原位置切换星级。</p>':'<p>没有可选条目。可调整筛选或前往「我的图鉴」设置库存。</p>');
 }
 function turnPicker(page){
@@ -248,7 +252,8 @@ function locksForSlot(slot){
   return [slot.normalLocked && slot.normal,slot.grand && slot.extraLocked && slot.extra];
 }
 function recommendationPlan(settings=inventory.bondFilter){
-  const pool=catalog.servants.filter(s=>activeServant(s.id)&&allowedClass(profile().cls,s.cls));
+  const pool=catalog.servants.filter(s=>activeServant(s.id)&&allowedClass(profile().cls,s.cls))
+    .map(s=>squad.marked(profile(),s.id)?{...s,bond15:true}:s);
   return rosterImport.filterPlan(mashForms.combine(pool,preferredMash()),inventory.bonds,board,settings);
 }
 function recommend(){
@@ -303,7 +308,7 @@ function recommend(){
   };
   job.onerror=()=>{if(job===worker){cancelFill();$('notice').textContent='推荐计算失败，请重试。'}};
   const servants=candidates.map(s=>({...s,...stageInput(s,profile().stages,borrowable)}));
-  job.postMessage(blankCards.prepare({...available,servants,budget:Number($('budget').value),full:$('slots').value==='full',
+  job.postMessage(blankCards.prepare({...available,servants,story:profile().story===true,budget:Number($('budget').value),full:$('slots').value==='full',
     cardLocks:board.slice(0,5).map(locksForSlot),locks:board.slice(0,5).map(slot=>slot.locked?slot.id:null),grandSlots,support:{candidates:borrowable,grand:support.grand,locks:locksForSlot(board[5])}}));
 }
 function saveInventoryChanges(){
@@ -529,7 +534,15 @@ function initializeEditor(){
   $('pickClass').prepend(new Option('全部职阶',''));$('pickStars').add(new Option('全部星级',''));
   for(let i=0;i<=5;i++)$('pickStars').add(new Option(i+' 星',String(i)));
   $('result').onchange=changeStage;
+  $('story').onchange=()=>{
+    cancelFill();profile().story=$('story').checked;renderBoard();
+  };
   $('result').onclick=e=>{
+    if(e.target.matches('[data-max-bond]')){
+      const slot=board[Number(e.target.closest('[data-slot]').dataset.slot)];
+      squad.setMarked(profile(),slot.id,e.target.checked);
+      cancelFill();renderBoard();return;
+    }
     if(e.target.matches('[data-card-lock]')){
       cancelFill();
       board[Number(e.target.closest('[data-slot]').dataset.slot)][e.target.dataset.cardLock+'Locked']=e.target.checked;
