@@ -178,14 +178,17 @@ function renderList(){
  const statePicker=(id,label)=>'<select data-state-id="'+id+'" aria-label="'+esc(label)+'状态">'+Object.entries(ce?{'':'未持有',use:'持有'}:statusLabels).map(([v,n])=>'<option value="'+v+'" '+(statusOf(kind,id)===v?'selected':'')+'>'+n+'</option>').join('')+'</select>';
  const mash=!ce && mashForms.key(x.id)===mashForms.base;
  const edit=mash?'<label>4★'+statePicker(mashForms.base,'四星玛修')+'</label><label>5★'+statePicker(mashForms.five,'五星玛修')+'</label>':statePicker(x.id,x.name);
- const maxControl=!ce&&status?'<label class="max-bond"><input type="checkbox" data-max-id="'+x.id+'" '+(squad.marked(profile(),x.id)?'checked':'')+'>当前队伍 · 15 绊</label>':'';
+ const maxControl=!ce&&status?'<div class="member-flags"><label><input type="checkbox" data-grand-id="'+x.id+'" '+(squad.crowned(inventory,x.id)?'checked':'')+'>冠位</label><label class="max-bond"><input type="checkbox" data-max-id="'+x.id+'" '+(squad.marked(inventory,x.id)?'checked':'')+'>15 绊</label></div>':'';
  const stage=!ce && (!mash || activeServant(x.id))?stagePicker(x):'';
  return '<article class="entry" data-state="'+esc(status||'')+'" data-id="'+x.id+'">'+faceImage(x)+'<div><strong>'+esc(x.name)+'</strong><div class="sub">No.'+x.no+' · '+(classLabel(x.cls)||'礼装')+' · '+x.rarity+'★ · '+x.cost+' COST</div>'+(ce?'':bondMarkup(x.id))+'</div><div class="edit">'+stage+edit+maxControl+'</div>'+(ce&&x.versions.some(v=>v.length)?'<details style="grid-column:1/-1"><summary>羁绊效果</summary>'+[x.versions[1]].map(v=>'<p>满破 · '+v.map(r=>esc(r.detail)+(r.event?'（常规配队按 0 计算）':'')).join('、')+'</p>').join('')+'</details>':'')+'</article>';
  }).join('')||'<p>没有匹配条目，请调整筛选条件。</p>';
 }
 $('list').onchange=e=>{
+ if(e.target.dataset.grandId){
+   cancelFill();setServantCrown(Number(e.target.dataset.grandId),e.target.checked);renderList();return;
+ }
  if(e.target.dataset.maxId){
-   squad.setMarked(profile(),Number(e.target.dataset.maxId),e.target.checked);
+   squad.setMarked(inventory,Number(e.target.dataset.maxId),e.target.checked);save();
    cancelFill();persistTeam();renderList();return;
  }
  if(changeStage(e)){renderList();return}

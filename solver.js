@@ -29,9 +29,47 @@ function selectStage(s,own,support){
   }
   return {...s,traits:best.traits,stage:best,affinities:best.affinities??s.affinities};
 }
-function optimize({servants,cards,budget,full,support,story=false,locks=[],cardLocks=[],grandSlot=-1,grandSlots=grandSlot<0?[]:[grandSlot]}, search=null) {
+function optimize(input,search=null) {
+  let {servants,cards,budget,full,support,story=false,locks=[],cardLocks=[],grandSlot=-1,grandSlots=grandSlot<0?[]:[grandSlot]}=input;
+  // A roster may have many Grand servants. Partition by the number fielded,
+  // never by subsets of the roster. Only pinned positions are distinguishable.
+  const byMember=servants.some(s=>s.grand);
+  if(byMember && !input.assignedCrowns){
+    const marked=new Set(servants.filter(s=>s.grand).map(s=>s.id));
+    const fixed=new Set(locks.filter(Boolean));
+    for(const s of servants)if(s.required)fixed.add(s.id);
+    const fixedGrand=[...fixed].filter(id=>marked.has(id)).length;
+    const min=Math.max(fixedGrand,5-(servants.length-marked.size));
+    const max=Math.min(marked.size,5-fixed.size+fixedGrand);
+    const seen=new Set(),tiers=new Map();
+    let best,error;
+    for(let mask=31;mask>=0;mask--){
+      const slots=[0,1,2,3,4].filter(i=>mask&(1<<i));
+      const count=slots.length;
+      if(count<min || count>max)continue;
+      if(locks.some((id,i)=>id && slots.includes(i)!==marked.has(id)))continue;
+      if(cardLocks.some((row,i)=>row?.[1] && !slots.includes(i)))continue;
+      const signature=count+':'+slots.filter(i=>cardLocks[i]?.[0]).join(',');
+      if(seen.has(signature))continue;
+      seen.add(signature);
+      const need=count-fixedGrand,rest=5-fixed.size-need;
+      const pool=servants.filter(s=>fixed.has(s.id)||(s.grand?need:rest)>0)
+        .map(s=>!fixed.has(s.id) && (s.grand?count===marked.size:5-count===servants.length-marked.size)?{...s,required:true}:s);
+      const out=optimize({...input,servants:pool,assignedCrowns:true,grandSlots:slots},search);
+      for(const tier of out.tiers||[])if(!tiers.has(tier.cost)||tier.score>tiers.get(tier.cost).score)tiers.set(tier.cost,tier);
+      if(out.error){error=out.error;continue}
+      if(!best||rankTeams(out,best)<0)best=out;
+    }
+    const all=[];
+    for(const t of [...tiers.values()].sort((a,b)=>a.cost-b.cost))if(!all.length||all[all.length-1].score<t.score)all.push(t);
+    if(best)return {...best,tiers:all};
+    if(all.length)return {error:'当前配置最低需要 '+all[0].cost+' COST',tiers:all};
+    return {error:error||'冠位从者与锁定条件不匹配，请检查冠位礼装和必带设置'};
+  }
   const fixed=[];
   for(const c of support?.cards || []) fixed.push({...c,borrowed:true});
+  if(cardLocks.some((row,i)=>row?.[1] && !grandSlots.includes(i)))
+    return {error:'锁定第二张礼装的位置需要可用的冠位从者'};
   const crowns=grandSlots.length;
   const capacity=5+crowns;
   const lockedIds=new Set(locks.filter(id=>id!=null));
@@ -59,8 +97,13 @@ function optimize({servants,cards,budget,full,support,story=false,locks=[],cardL
   const donors=optional.filter(s=>s.bond15);
   const earners=optional.filter(s=>!s.bond15);
   servants=locked.concat(open?earners:[],open?donors:[],open&&optionalMash?[optionalMash]:[]);
+  const lockedCrowns=locked.filter(s=>s.grand).length;
+  const needGrand=byMember?crowns-lockedCrowns:0;
+  const normalOpen=open-needGrand;
   const lockedCost=locked.reduce((n,s)=>n+s.cost,0);
-  const minCost=lockedCost+servants.slice(required).map(s=>s.cost).sort((a,b)=>a-b).slice(0,open).reduce((a,b)=>a+b,0);
+  const cheapestSlots=(grand,n)=>servants.slice(required).filter(s=>!!s.grand===grand)
+    .map(s=>s.cost).sort((a,b)=>a-b).slice(0,n).reduce((a,b)=>a+b,0);
+  const minCost=lockedCost+cheapestSlots(false,normalOpen)+cheapestSlots(true,needGrand);
   if(servants.length<5) return {error:'还需要 '+(5-servants.length)+' 名可用从者'};
   if(full && cards.reduce((n,c)=>n+c.count,0)<capacity) return {error:'带满模式需要 '+capacity+' 张队伍礼装'};
   const pinned=new Set(cardLocks.flat().filter(Boolean));
@@ -112,12 +155,20 @@ function optimize({servants,cards,budget,full,support,story=false,locks=[],cardL
   // Enumerate feasible types of remaining seats once, not per loadout.
   // Only unmarked recipients can earn card bonuses.
   const plans=[];
+  const grandDonors=donors.filter(s=>s.grand).length;
+  const grandEarners=earners.filter(s=>s.grand).length;
   for(let take=0;take<=(optionalMash && open?1:0);take++){
     for(let k=0;k<=Math.min(donors.length,open-take);k++){
       const count=open-take-k;
       if(count>earners.length)continue;
       const total=lockedDonors+k+(take && mashMarked?1:0);
-      plans.push({count,mash:take&&!mashMarked,bonus:solverRules.bonus(total,lockedMash||take,mashMarked)});
+      for(let g=0;g<=Math.min(k,grandDonors);g++){
+        const crowned=needGrand-g-(take && optionalMash.grand?1:0);
+        if(k-g>donors.length-grandDonors || crowned<0 || crowned>count ||
+           crowned>grandEarners || count-crowned>earners.length-grandEarners)continue;
+        plans.push({normal:count-crowned,crowned,mash:take&&!mashMarked,
+          bonus:solverRules.bonus(total,lockedMash||take,mashMarked)});
+      }
     }
   }
   const fixedRates=values=>locked.reduce((n,s,i)=>n+(s.bond15?0:values[i]),0);
@@ -135,12 +186,13 @@ function optimize({servants,cards,budget,full,support,story=false,locks=[],cardL
     // Optimistic: a recipient may use a different form for each card.
     const bonus=chosen.map(c=>rates.get(c));
     if(remaining)bonus.push(remaining);
-    const top=[0,0,0,0,0];
+    const regular=[0,0,0,0,0],grand=[0,0,0,0,0];
     for(let i=required;i<required+earners.length;i++){
       let score=supportBound[i];
       for(const values of bonus)score+=values[i];
-      if(score<=top[open-1])continue;
-      let j=open-1;
+      const top=servants[i].grand?grand:regular;
+      let j=(servants[i].grand?needGrand:normalOpen)-1;
+      if(j<0||score<=top[j])continue;
       while(j>0 && top[j-1]<score){top[j]=top[j-1];j--}
       top[j]=score;
     }
@@ -152,7 +204,8 @@ function optimize({servants,cards,budget,full,support,story=false,locks=[],cardL
     }
     for(const plan of plans){
       let upper=lockedBound+plan.bonus+(plan.mash?mashRate:0);
-      for(let j=0;j<plan.count;j++)upper+=top[j];
+      for(let j=0;j<plan.normal;j++)upper+=regular[j];
+      for(let j=0;j<plan.crowned;j++)upper+=grand[j];
       if(upper>=search.score)return true;
     }
     return false;
@@ -163,7 +216,7 @@ function optimize({servants,cards,budget,full,support,story=false,locks=[],cardL
   function evaluate(loadout,assignment=null,layout=null) {
     const baseCost=loadout.reduce((n,c)=>n+c.cost,0);
     if(search && baseCost+minCost>budget && (search.score!==undefined || baseCost+minCost>=cheapest))return;
-    if(!assignment && !layout && (pinned.size || lockedIds.size && loadout.some(c=>c.rules.some(r=>r.personal)))){
+    if(!assignment && !layout && (pinned.size || (byMember || lockedIds.size) && loadout.some(c=>c.rules.some(r=>r.personal)))){
       const independent=!loadout.some(c=>c.rules.some(r=>r.personal));
       let found=false;
       function place(slots,used){
@@ -178,7 +231,7 @@ function optimize({servants,cards,budget,full,support,story=false,locks=[],cardL
       place([],new Set());return;
     }
     const dp=Array.from({length:6},()=>new Map());
-    dp[0].set(0,{donors:0,score:0,affinities:0,team:[],mask:0,cost:0});
+    dp[0].set(0,{crowned:0,donors:0,score:0,affinities:0,team:[],mask:0,cost:0});
     // With party-wide cards the locked prefix has exactly one state.
     // Personal effects still need the full positional assignment search.
     const seed=canBound?required:0;
@@ -211,6 +264,7 @@ function optimize({servants,cards,budget,full,support,story=false,locks=[],cardL
         if(prefix.team.length===seed){
           prefix.cost=lockedCost;
           prefix.donors=lockedDonors;
+          prefix.crowned=lockedCrowns;
           if(seed===5)prefix.score+=plans[0].bonus;
           dp[0].clear();
           dp[seed].set(0,prefix);
@@ -220,20 +274,23 @@ function optimize({servants,cards,budget,full,support,story=false,locks=[],cardL
       for(let n=5;n>=seed;n--) {
         const states=dp[n];
         if(n<5) for(const prev of states.values()) {
+          const crowned=prev.crowned+(s.grand?1:0);
+          if(byMember && (crowned>crowns || n+1-crowned>5-crowns))continue;
           for(const extra of (assignment?assignment.map((index,pos)=>({index,pos,rate:personal.find(p=>p.index===index)?.rate||0})).filter(p=>locks[p.pos]==null?!lockedIds.has(s.id):locks[p.pos]===s.id):[null,...personal])) {
+            if(assignment && byMember && !!s.grand!==grandSlots.includes(extra.pos))continue;
             if(assignment && prev.mask & (1<<extra.pos))continue;
             const bit=assignment?1<<extra.pos:extra?1<<extra.index:0;
             if(bit & prev.mask) continue;
             const mask=prev.mask|bit,cost=prev.cost+s.cost;
             const donors=prev.donors+(s.bond15?1:0);
             // Optional Mash comes last. A locked Mash is already in every state.
-            const key=(cost*32+mask)*6+(n===4?0:donors);
+            const key=((cost*32+mask)*6+(n===4?0:donors))*6+crowned;
             const teamBonus=n===4?solverRules.bonus(donors,lockedMash||candidate===storyMash,mashMarked):0;
             const score=prev.score+commonScore+(extra?.rate||0)+teamBonus;
             const old=dp[n+1].get(key);
             const affinities=prev.affinities+(s.affinities||0);
             if(old && (old.score>score || old.score===score && old.affinities<=affinities))continue;
-            dp[n+1].set(key,{donors,score,affinities,cost,mask,team:[...prev.team,{s,extra,contributions}]});
+            dp[n+1].set(key,{crowned,donors,score,affinities,cost,mask,team:[...prev.team,{s,extra,contributions}]});
           }
         }
         if(s.required) states.clear();
@@ -324,6 +381,15 @@ function optimize({servants,cards,budget,full,support,story=false,locks=[],cardL
   }
   for(let i=0;i<5;i++)if(!ordered[i])ordered[i]=team.shift();
   team.push(...ordered);
+  // Pair the selected servants with compatible equipment groups before
+  // restoring locks. Locks can then only swap two servants of the same kind.
+  if(byMember){
+    for(const pos of grandSlots){
+      if(team[pos].s.grand)continue;
+      const other=team.findIndex(row=>!row.grand && row.s.grand);
+      for(const key of ['s','parts','rate'])[team[pos][key],team[other][key]]=[team[other][key],team[pos][key]];
+    }
+  }
   // For party-wide effects, moving servants between equipped slots preserves their scores.
   for(const [pos,id] of locks.entries()){
     if(id==null)continue;

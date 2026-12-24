@@ -59,7 +59,7 @@ function setupBoard(){
   board=boards[source];
   available=inputTeam();
   available.servants=available.servants.filter(s=>allowedClass(profile().cls,s.cls))
-    .map(s=>({...s,bond15:squad.marked(profile(),s.id),stageId:profile().stages[s.id]||0}));
+    .map(s=>({...s,bond15:squad.marked(inventory,s.id),stageId:profile().stages[s.id]||0}));
   items=new Map(available.cards.map(c=>[c.key,c]));
   borrowCards=new Map(borrowable.map(card=>[card.key,card]));
   for(const card of blankCards.cards){
@@ -73,8 +73,9 @@ function setupBoard(){
   for(const slot of board.slice(0,5)){
     const mash=mashForms.key(slot.id)===mashForms.base;
     if((mash && hasMash) || !available.servants.some(s=>s.id===slot.id)){
-      Object.assign(slot,{...emptySlot(),grand:slot.grand});continue;
+      Object.assign(slot,emptySlot());continue;
     }
+    squad.syncSlot(inventory,slot);
     if(mash)hasMash=true;
     for(const field of ['normal','extra']){
       const key=slot[field],count=remaining.get(key)||0;
@@ -190,7 +191,7 @@ function renderBoard(){
     const detail=s?.bond15?'自身不计羁绊，其他可获羁绊的队员各 +25%。':parts.map(r=>'<div>'+esc(r.name)+' +'+r.rate+'%'+(r.points?' +'+r.points+' 点':'')+'</div>').join('')||'无加成';
     return '<article class="member" data-slot="'+i+'">'+heading+
       '<button class="portrait" data-field="id">'+portrait+'</button>'+selector+equip('normal')+(slot.grand?equip('extra'):'')+
-      '<div class="options">'+crown+maxControl+ban+'</div><details '+(open.includes(String(i))?'open':'')+'><summary>羁绊 <b>+'+rate+'%</b>'+icon('down')+'</summary>'+formNote+detail+'</details></article>';
+      '<div class="options">'+(s?crown:'')+maxControl+ban+'</div><details '+(open.includes(String(i))?'open':'')+'><summary>羁绊 <b>+'+rate+'%</b>'+icon('down')+'</summary>'+formNote+detail+'</details></article>';
   }).join('')+'</div>';
   if(focusIndex>=0){
     const row=$('result').querySelector('[data-slot="'+focusSlot+'"]');
@@ -226,7 +227,7 @@ function renderChoices(){
   $('choices').innerHTML=dialogPage('pickPages',result,pickPage,turnPicker).map(c=>{
     const meta=person?c:equipmentIndex.get(c.id);
     const notes=person?((classLabel(c.cls)||'')+' · '+c.rarity+'★'):(c.rules.map(r=>r.detail).filter(Boolean)[0]||'');
-    return '<button class="choice" data-key="'+esc(person?c.id:c.key)+'">'+faceImage(meta)+'<span><b>'+esc(c.name)+'</b><small>'+(support?0:meta.cost)+' COST · '+esc(notes)+'</small>'+(person?bondMarkup(c.id)+(squad.marked(profile(),c.id)?'<small class="donor-note">15 绊 · 队友 +25%</small>':''):'')+(support||active(c)?'':'<span class="action">'+(status(c)==='skip'?'取消禁用':'＋ 加入图鉴')+'</span>')+'</span></button>';
+    return '<button class="choice" data-key="'+esc(person?c.id:c.key)+'">'+faceImage(meta)+'<span><b>'+esc(c.name)+'</b><small>'+(support?0:meta.cost)+' COST · '+esc(notes)+'</small>'+(person?bondMarkup(c.id)+(squad.crowned(inventory,c.id)?'<small class="donor-note">冠位 · 双礼装</small>':'')+(squad.marked(inventory,c.id)?'<small class="donor-note">15 绊 · 队友 +25%</small>':''):'')+(support||active(c)?'':'<span class="action">'+(status(c)==='skip'?'取消禁用':'＋ 加入图鉴')+'</span>')+'</span></button>';
   }).join('')||(blanks.length?'':mashBlocked?'<p>玛修已在队中。请点击她的头像，在原位置切换星级。</p>':'<p>没有可选条目。可调整筛选或前往「我的图鉴」设置库存。</p>');
 }
 function turnPicker(page){
@@ -243,9 +244,15 @@ function openPicker(index,field){
   $('pickClassLabel').hidden=field==='normal'||field==='extra';
   renderChoices();$('picker').showModal();$('pickScroll').scrollTop=0;
 }
+function setServantCrown(id,on){
+  const count=squad.equippedTeams(library.teams,id);
+  if(!on && count && !confirm('取消冠位将卸下本服 '+count+' 支队伍中该从者的第二张礼装，是否继续？'))return;
+  squad.setCrown(inventory,id,on);
+  saveInventoryChanges();
+}
 function applyCrown(index,on){
-
-  if(!on && board[index].extra && !confirm('取消冠位将卸下冠位礼装，是否继续？'))return;
+  if(index!==5)return setServantCrown(board[index].id,on);
+  if(!on && board[index].extra && !confirm('取消冠位将卸下助战的第二张礼装，是否继续？'))return;
   board[index].grand=on;
   if(!on)board[index].extra=null;
 }
@@ -254,7 +261,7 @@ function locksForSlot(slot){
 }
 function recommendationPlan(settings=inventory.bondFilter){
   const pool=catalog.servants.filter(s=>activeServant(s.id)&&allowedClass(profile().cls,s.cls))
-    .map(s=>squad.marked(profile(),s.id)?{...s,bond15:true}:s);
+    .map(s=>({...s,bond15:squad.marked(inventory,s.id),grand:squad.crowned(inventory,s.id)}));
   const {servants,slots,locks}=mashForms.forRecommendation(pool,board);
   return {...rosterImport.filterPlan(servants,inventory.bonds,slots,settings),locks};
 }
@@ -266,7 +273,7 @@ function recommend(){
     $('notice').textContent='当前条件下还需要 '+(5-candidates.length)+' 名可用从者。请检查图鉴、职阶和羁绊筛选。';
     $('addStock').hidden=false;return;
   }
-  const team=resolvedTeam(),grandSlots=team.slice(0,5).flatMap((s,i)=>s.grand?[i]:[]),support=team[5];
+  const support=resolvedTeam()[5];
   setCalculating(true);$('notice').textContent='正在计算推荐阵容…';
   const job=new Worker(workerURL);worker=job;
   const found=[];
@@ -315,15 +322,16 @@ function recommend(){
   job.onerror=()=>{if(job===worker){cancelFill();$('notice').textContent='推荐计算失败，请重试。'}};
   const servants=candidates.map(s=>({...s,...stageInput(s,profile().stages,borrowable)}));
   job.postMessage(blankCards.prepare({...available,servants,story:profile().story===true,budget:Number($('budget').value),full:$('slots').value==='full',
-    cardLocks:board.slice(0,5).map(locksForSlot),locks,grandSlots,support:{candidates:borrowable,grand:support.grand,locks:locksForSlot(board[5])}}));
+    cardLocks:board.slice(0,5).map(locksForSlot),locks,support:{candidates:borrowable,grand:support.grand,locks:locksForSlot(board[5])}}));
 }
 function saveInventoryChanges(){
   // Keep other saved teams consistent even if they are exported before being opened.
   for(const slots of Object.values(boards)){
     for(const slot of slots.slice(0,5)){
       if(slot.id && inventory.servants[slot.id]!=='use'){
-        Object.assign(slot,emptySlot(),{grand:slot.grand,normalLocked:false,extraLocked:false});
+        Object.assign(slot,emptySlot(),{normalLocked:false,extraLocked:false});
       }
+      squad.syncSlot(inventory,slot);
       for(const field of ['normal','extra']){
         if(slot[field] && !blankCards.byKey.has(slot[field]) && statusOf('equipment',Number(String(slot[field]).split('-')[0]))!=='use'){
           slot[field]=null;
@@ -481,6 +489,7 @@ function initializeEditor(){
     });
   }
   mashForms.migrate(inventory,catalog.servants);
+  squad.migrate(inventory,library.teams,new Set(catalog.servants.map(s=>s.id)));
   library.budgetVersion=1;
   saveInventoryChanges();
   enableFormationDrag();
@@ -546,7 +555,7 @@ function initializeEditor(){
   $('result').onclick=e=>{
     if(e.target.matches('[data-max-bond]')){
       const slot=board[Number(e.target.closest('[data-slot]').dataset.slot)];
-      squad.setMarked(profile(),slot.id,e.target.checked);
+      squad.setMarked(inventory,slot.id,e.target.checked);save();
       cancelFill();renderBoard();return;
     }
     if(e.target.matches('[data-card-lock]')){
@@ -588,7 +597,7 @@ function initializeEditor(){
   };
   $('removeItem').onclick=()=>{
     const {index,field}=editing;
-    if(field==='id')board[index]={...emptySlot(),grand:board[index].grand};else board[index][field]=null;
+    if(field==='id')board[index]=emptySlot();else board[index][field]=null;
     $('picker').close();renderBoard();
   };
   for(const id of ['findItem','pickStars','pickClass'])$(id).oninput=()=>turnPicker(0);

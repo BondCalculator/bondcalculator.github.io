@@ -63,7 +63,7 @@ function enableSharing(){
     if(!$('budget').reportValidity())return;
     const url=new URL(location.href);
     url.search='?server='+region;
-    url.hash='lineup='+encodeLineup(board,Number($('budget').value),profile().stages,profile());
+    url.hash='lineup='+encodeLineup(board,Number($('budget').value),profile().stages,{story:profile().story,bond15:inventory.bond15});
     $('shareUrl').value=url.href;
     $('shareStatus').textContent='';
     $('shareDialog').showModal();
@@ -96,12 +96,13 @@ function enableSharing(){
     if(!team){$('notice').textContent='阵容链接无效或包含未知条目。';return}
     const own=team.board.slice(0,5);
     const names=own.filter(s=>s.id).map(s=>people.get(s.id).name).join('、');
-    if(!confirm('保存到'+regionLabel+'并新建队伍？\n'+names+'\nCOST 上限 '+team.budget+'。将把所用从者和自有礼装设为持有且参与计算。'))return;
+    if(!confirm('保存到'+regionLabel+'并新建队伍？\n'+names+'\nCOST 上限 '+team.budget+'。将把所用从者和自有礼装设为持有且参与计算，并将分享中的冠位和 15 绊标记合并到本服图鉴。'))return;
     for(const s of own){
       if(s.id)setStatus('servants',s.id,'use');
       for(const f of ['normal','extra'])if(s[f]&&!blankCards.byKey.has(s[f]))setStatus('equipment',Number(s[f].split('-')[0]),'use');
     }
-    save();
+    squad.merge(inventory,team);
+    saveInventoryChanges();
     const id=crypto.randomUUID(),namesTaken=new Set(Object.values(library.teams).map(t=>t.name));
     let n=1;
     while(namesTaken.has('分享阵容 '+n))n++;

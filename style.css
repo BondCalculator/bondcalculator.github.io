@@ -515,3 +515,8 @@ body:has(#batchDialog[open],#picker[open]) { overflow:hidden }
   .member .options input[type=checkbox] {width:13px;height:13px}
   .member .options [data-ban] {width:18px;min-width:18px}
 }
+
+.member-flags {display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;font-size:13px}
+.entry .edit .member-flags label {min-height:30px;color:var(--muted);gap:4px;white-space:nowrap}
+.entry .edit .member-flags label:has(:checked) {color:var(--gold)}
+#pickTitle:focus {outline:none}

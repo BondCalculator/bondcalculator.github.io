@@ -64,7 +64,7 @@
     for(const team of Object.values(nextLibrary.teams)){
       for(const slot of (team.board||[]).slice(0,5)){
         if(slot.id && change.inventory.servants[slot.id]!=='use'){
-          Object.assign(slot,emptySlot(),{grand:slot.grand,normalLocked:false,extraLocked:false});
+          Object.assign(slot,emptySlot(),{grand:false,normalLocked:false,extraLocked:false});
         }
       }
     }
