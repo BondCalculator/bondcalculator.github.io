@@ -151,7 +151,7 @@ function changeStage(e){
 function renderBoard(){
   setupBoard();
   for(const slot of board)for(const field of ['normal','extra'])if(!slot[field])slot[field+'Locked']=false;
-  renderBanned();persistTeam();stockCount();
+  persistTeam();stockCount();
   const team=resolvedTeam(),stats=currentStats(team),budget=Number($('budget').value);
   const valid=$('budget').validity.valid,over=valid && stats.cost>budget;
   $('shareTeam').disabled=!team.some(slot=>slot.s);
@@ -343,11 +343,13 @@ function saveInventoryChanges(){
   save();
   writeLocal(teamKey,library);
 }
-function renderBanned(){
-  const inactive=catalog.servants.filter(s=>inventory.servants[s.id]!=='use');
-  const skipped=inactive.filter(s=>inventory.servants[s.id]==='skip').length;
-  $('banCount').textContent=inactive.length;
-  $('banned').textContent=inactive.length?'不参与计算 '+skipped+' 骑 · 未持有 '+(inactive.length-skipped)+' 骑':'';
+function renderBanned({manual,filtered,inactive,missing}){
+  $('banCount').textContent=inactive+missing;
+  $('banned').hidden=!inactive&&!missing;
+  $('showInactive').textContent='不参与计算 '+inactive+' 骑 ›';
+  $('missingCount').textContent='未持有 '+missing+' 骑';
+  $('banDetail').hidden=!filtered;
+  $('banDetail').textContent='手动禁用 '+manual+' 骑 · 羁绊排除 '+filtered+' 骑';
 }
 function openBanDialog(id){
   const servant=catalog.servants.find(s=>s.id===id);

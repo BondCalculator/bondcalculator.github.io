@@ -136,17 +136,41 @@ const rosterImport=(()=>{
     const rules=filterSettings(settings);
     const required=new Set(board.slice(0,5).filter(slot=>slot.locked).map(slot=>slot.id));
     const counts={full:0,between:0,unknown:0,kept:0};
+    const excludedIds=new Set();
     const servants=rows.filter(s=>{
       const reason=disableReason(s,bonds?.[s.variantOf||s.id]);
       if(!reason||s.bond15)return true;
       counts[reason]++;
       if(!rules[reason])return true;
-      if(!required.has(s.id))return false;
+      if(!required.has(s.id)){
+        excludedIds.add(s.variantOf||s.id);
+        return false;
+      }
       counts.kept++;
       return true;
     });
-    return {servants,counts:{...counts,eligible:servants.length,excluded:rows.length-servants.length}};
+    return {servants,excludedIds,counts:{...counts,eligible:servants.length,excluded:excludedIds.size}};
   }
-  return {format,fromCapture,validate,plan,cleanBonds,label,sortLabels,sortByBond,disableReason,filterSettings,filterPlan};
+  // Derive display states without turning a temporary filter into a saved ban.
+  // A single usable form takes precedence over skipped or missing forms.
+  function participation(rows,states,excludedIds){
+    const status=new Map();
+    for(const s of rows){
+      const key=s.variantOf||s.id,old=status.get(key);
+      if(old!=='use')status.set(key,states[s.id]||old||'');
+    }
+    let missing=0,manual=0,filtered=0;
+    for(const [key,value] of status){
+      if(!value)missing++;
+      else if(value==='skip')manual++;
+      else if(excludedIds.has(key)){
+        status.set(key,'skip');
+        filtered++;
+      }
+    }
+    const inactive=manual+filtered;
+    return {status,manual,filtered,inactive,missing,available:status.size-inactive-missing};
+  }
+  return {participation,format,fromCapture,validate,plan,cleanBonds,label,sortLabels,sortByBond,disableReason,filterSettings,filterPlan};
 })();
 if(typeof module!=='undefined')module.exports=rosterImport;

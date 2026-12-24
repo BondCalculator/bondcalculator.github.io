@@ -7,7 +7,7 @@ function classLabel(cls){
   return classNames[key]?classNames[key]+'：'+key[0].toUpperCase()+key.slice(1).toLowerCase():cls;
 }
 const classKeys=[...new Set(catalog.servants.map(s=>classKey(s.cls)))];
-const statusLabels={'':'未持有',use:'持有 · 参与计算',skip:'持有 · 不参与计算'};
+const statusLabels={'':'未持有',use:'持有 · 参与计算',skip:'持有 · 手动禁用'};
 const symbols={
  share:'M15 5a3 3 0 1 0 6 0 3 3 0 1 0-6 0M3 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0M15 19a3 3 0 1 0 6 0 3 3 0 1 0-6 0M9 11l6-5M9 13l6 5',
  party:'M15 20v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2M12 7a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0M16 4a3.5 3.5 0 0 1 0 7m1 2a5 5 0 0 1 5 5v2',
@@ -51,12 +51,14 @@ document.addEventListener('error',e=>{
   }else img.classList.add('missing');
 },true);
 function stockCount(){
-  const data=inputTeam();
-  const count='可用从者 '+mashForms.combine(data.servants).length+' 骑　·　礼装 '+data.cards.length+' 张';
-  const {eligible,excluded}=recommendationPlan().counts;
-  $('stockCount').textContent=!data.servants.length?'前往图鉴添加从者和礼装':
-    excluded?'推荐可用 '+eligible+' 骑 · 羁绊排除 '+excluded+' 骑':count;
+  const {counts:{eligible,excluded},excludedIds}=recommendationPlan();
+  const summary=rosterImport.participation(catalog.servants,inventory.servants,excludedIds);
+  const count='可用从者 '+summary.available+' 骑　·　礼装 '+inputTeam().cards.length+' 张';
+  $('stockCount').textContent=!summary.available&&!excluded?'前往图鉴添加从者和礼装':
+    excluded||profile().cls?'推荐可用 '+eligible+' 骑 · 羁绊排除 '+excluded+' 骑':count;
   $('owned').textContent=count;
+  renderBanned(summary);
+  return {summary,excludedIds};
 }
 const inventory={servants:{},equipment:{},...initialSave.inventory};
 function bondLabel(id){
@@ -154,11 +156,13 @@ function modes(){
 }
 function renderList(){
  const kind=$('kind').value,ce=kind==='equipment',q=$('query').value.trim().toLowerCase(),mode=$('show').value;
+ const {summary,excludedIds}=stockCount();
  filtered=(ce?permanentEquipment:catalog.servants).filter(x=>{
    if(!mashForms.matches(x,q))return false;
    if($('rarity').value && x.rarity!==Number($('rarity').value))return false;
    if(!ce && $('cls').value && classKey(x.cls)!==$('cls').value)return false;
-   return matchesStatus(statusOf(kind,x.id),mode);
+   const state=ce?statusOf(kind,x.id):summary.status.get(mashForms.key(x.id));
+   return matchesStatus(state,mode);
  });
  if(!ce){
    const hasBonds=!!Object.keys(inventory.bonds||{}).length;
@@ -169,18 +173,19 @@ function renderList(){
    $('bondFilter').classList.toggle('filtered',hasBonds && (rules.full||rules.between));
    filtered=rosterImport.sortByBond(mashForms.combine(filtered,preferredMash()),inventory.bonds,bondOrder);
  }
- stockCount();
  const size=pageSize,total=Math.max(1,Math.ceil(filtered.length/size));page=Math.min(page,total-1);
  $('quantity').textContent='筛选结果 '+filtered.length+' 项';$('pages').textContent=(page+1)+' / '+total;
  $('previous').disabled=!page;$('next').disabled=page+1>=total;
  $('list').innerHTML=filtered.slice(page*size,(page+1)*size).map(x=>{
  const status=statusOf(kind,x.id);
- const statePicker=(id,label)=>'<select data-state-id="'+id+'" aria-label="'+esc(label)+'状态">'+Object.entries(ce?{'':'未持有',use:'持有'}:statusLabels).map(([v,n])=>'<option value="'+v+'" '+(statusOf(kind,id)===v?'selected':'')+'>'+n+'</option>').join('')+'</select>';
+ const auto=!ce&&excludedIds.has(mashForms.key(x.id));
+ const labels=ce?{'':'未持有',use:'持有'}:auto?{...statusLabels,use:'持有 · 羁绊排除'}:statusLabels;
+ const statePicker=(id,label)=>'<select data-state-id="'+id+'" aria-label="'+esc(label)+'状态">'+Object.entries(labels).map(([v,n])=>'<option value="'+v+'" '+(statusOf(kind,id)===v?'selected':'')+'>'+n+'</option>').join('')+'</select>';
  const mash=!ce && mashForms.key(x.id)===mashForms.base;
  const edit=mash?'<label>4★'+statePicker(mashForms.base,'四星玛修')+'</label><label>5★'+statePicker(mashForms.five,'五星玛修')+'</label>':statePicker(x.id,x.name);
  const maxControl=!ce&&status?'<div class="member-flags"><label><input type="checkbox" data-grand-id="'+x.id+'" '+(squad.crowned(inventory,x.id)?'checked':'')+'>冠位</label><label class="max-bond"><input type="checkbox" data-max-id="'+x.id+'" '+(squad.marked(inventory,x.id)?'checked':'')+'>15 绊</label></div>':'';
  const stage=!ce && (!mash || activeServant(x.id))?stagePicker(x):'';
- return '<article class="entry" data-state="'+esc(status||'')+'" data-id="'+x.id+'">'+faceImage(x)+'<div><strong>'+esc(x.name)+'</strong><div class="sub">No.'+x.no+' · '+(classLabel(x.cls)||'礼装')+' · '+x.rarity+'★ · '+x.cost+' COST</div>'+(ce?'':bondMarkup(x.id))+'</div><div class="edit">'+stage+edit+maxControl+'</div>'+(ce&&x.versions.some(v=>v.length)?'<details style="grid-column:1/-1"><summary>羁绊效果</summary>'+[x.versions[1]].map(v=>'<p>满破 · '+v.map(r=>esc(r.detail)+(r.event?'（常规配队按 0 计算）':'')).join('、')+'</p>').join('')+'</details>':'')+'</article>';
+ return '<article class="entry" data-state="'+(auto?'filtered':esc(status||''))+'" data-id="'+x.id+'">'+faceImage(x)+'<div><strong>'+esc(x.name)+'</strong><div class="sub">No.'+x.no+' · '+(classLabel(x.cls)||'礼装')+' · '+x.rarity+'★ · '+x.cost+' COST</div>'+(ce?'':bondMarkup(x.id))+'</div><div class="edit">'+stage+edit+maxControl+'</div>'+(ce&&x.versions.some(v=>v.length)?'<details style="grid-column:1/-1"><summary>羁绊效果</summary>'+[x.versions[1]].map(v=>'<p>满破 · '+v.map(r=>esc(r.detail)+(r.event?'（常规配队按 0 计算）':'')).join('、')+'</p>').join('')+'</details>':'')+'</article>';
  }).join('')||'<p>没有匹配条目，请调整筛选条件。</p>';
 }
 $('list').onchange=e=>{
@@ -204,6 +209,12 @@ function turnPage(delta){
  first.scrollIntoView({block:'start'});
  first.querySelector('select')?.focus({preventScroll:true});
 }
+$('showInactive').onclick=()=>{
+  $('kind').value='servants';
+  modes();
+  $('show').value='不参与计算';
+  view(true);
+};
 $('previous').onclick=()=>turnPage(-1);
 $('next').onclick=()=>turnPage(1);
 $('stock').onclick=()=>view(true);$('home').onclick=()=>view(false);

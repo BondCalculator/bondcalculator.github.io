@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0b1225">
   <title>羁绊工坊 · FGO 羁绊配队计算器</title>
   <link rel="icon" href="crystal.svg">
-  <link rel="stylesheet" href="style.css?v=member-1">
+  <link rel="stylesheet" href="style.css?v=counts-1">
 </head>
 <body>
 <header>
@@ -66,7 +66,10 @@
       <button id="shareTeam" title="分享当前阵容" aria-label="分享当前阵容"><i data-icon="share"></i><span>分享阵容</span></button>
       <button id="editBans"><i data-icon="ban"></i>禁用从者 <span id="banCount"></span></button>
     </div>
-    <div id="banned"></div>
+    <div id="banned" hidden>
+      <button class="link" id="showInactive" type="button"></button><span id="missingCount"></span>
+      <div id="banDetail"></div>
+    </div>
     <div id="moveHint" hidden><span role="status"></span><button class="link">取消换位</button></div>
     <div id="result"></div>
     <p class="hint"><i data-icon="info"></i>点击头像或礼装可更换，拖动或长按后点选目标，可整组换位或单独交换礼装。冠位与 15 绊跟随从者，同服所有队伍共用。勾选「必带」可固定从者位置。灵基默认自动择优，请在游戏中切换至提示的战斗形象。灵衣加成自动计入，无需切换。推荐优先使用四星玛修（0 COST），需要五星时请在图鉴禁用四星。</p>
@@ -127,7 +130,7 @@
 <dialog id="batchDialog" aria-labelledby="batchTitle" aria-describedby="batchHint">
   <div class="dialog-head"><h2 id="batchTitle"></h2><button data-close aria-label="关闭批量编辑"><i data-icon="close"></i></button></div>
   <div id="banModes" role="group" aria-label="禁用方式">
-    <button id="skipMode">不参与计算</button>
+    <button id="skipMode">手动禁用</button>
     <button id="missingMode">未持有</button>
   </div>
   <p id="batchHint" class="sub"></p>
@@ -210,20 +213,20 @@
     <div class="bar"><button data-close>取消</button><button id="rosterConfirm" class="primary">确认导入</button></div>
   </section>
 </dialog>
-<script src="catalog.js?v=member-1"></script>
-<script src="catalog-jp.js?v=member-1"></script>
-<script src="regions.js?v=member-1"></script>
-<script src="server.js?v=member-1"></script>
-<script src="forms.js?v=member-1"></script>
-<script src="team-rules.js?v=member-1"></script>
-<script src="solver.js?v=member-1"></script>
-<script src="roster.js?v=member-1"></script>
-<script src="blank-cards.js?v=member-1"></script>
-<script src="formation.js?v=member-1"></script>
-<script src="app.js?v=member-1"></script>
-<script src="batch.js?v=member-1"></script>
-<script src="backup.js?v=member-1"></script>
-<script src="share.js?v=member-1"></script>
-<script src="roster-ui.js?v=member-1"></script>
+<script src="catalog.js?v=counts-1"></script>
+<script src="catalog-jp.js?v=counts-1"></script>
+<script src="regions.js?v=counts-1"></script>
+<script src="server.js?v=counts-1"></script>
+<script src="forms.js?v=counts-1"></script>
+<script src="team-rules.js?v=counts-1"></script>
+<script src="solver.js?v=counts-1"></script>
+<script src="roster.js?v=counts-1"></script>
+<script src="blank-cards.js?v=counts-1"></script>
+<script src="formation.js?v=counts-1"></script>
+<script src="app.js?v=counts-1"></script>
+<script src="batch.js?v=counts-1"></script>
+<script src="backup.js?v=counts-1"></script>
+<script src="share.js?v=counts-1"></script>
+<script src="roster-ui.js?v=counts-1"></script>
 </body>
 </html>

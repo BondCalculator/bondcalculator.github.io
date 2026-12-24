@@ -94,7 +94,7 @@ h2 { font-size:21px; font-weight:600 }
 .team-picker label { margin-bottom:7px }
 .team-picker button { flex:none; padding:0; width:40px; color:#c6dcff }
 #feedback { color:var(--gold); margin-top:16px }
-#feedback:has(#notice:empty),#banned:empty { display:none }
+#feedback:has(#notice:empty) { display:none }
 #addStock { display:inline-flex; margin-left:8px }
 .lineup { margin:28px 0 16px; gap:12px }
 .lineup h2 { display:flex; align-items:center; gap:12px }
@@ -105,6 +105,9 @@ h2 { font-size:21px; font-weight:600 }
 #editBans:hover { border-color:#98b7ee }
 #banCount { background:#263754; padding:0 6px; border-radius:5px }
 #banned { text-align:right; font-size:13px; color:var(--muted); margin:-5px 0 12px }
+#showInactive {display:inline-flex;vertical-align:middle;font-size:inherit;margin-right:12px;min-height:32px}
+#banDetail {font-size:12px;line-height:1.6}
+.entry[data-state=filtered] select[data-state-id] {color:var(--gold)}
 .team { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:14px; align-items:start }
 .member,.entry {
   background:linear-gradient(155deg,#182a49,#111d35 65%); border:1px solid var(--line);

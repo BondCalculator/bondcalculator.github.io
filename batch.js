@@ -11,7 +11,7 @@
     fromBoard=planner;
     kind=planner?'servants':$('kind').value;
     const servants=kind==='servants';
-    $('batchStatus').innerHTML=(servants?['全部状态','持有','未持有','参与计算','不参与计算']:['全部状态','持有','未持有']).map(s=>'<option>'+s+'</option>').join('');
+    $('batchStatus').innerHTML=(servants?['全部状态','持有','未持有','未手动禁用','手动禁用']:['全部状态','持有','未持有']).map(s=>'<option>'+s+'</option>').join('');
     changes.clear();
     entries=(servants?catalog.servants:permanentEquipment).map(item=>({
       id:String(item.id),item,state:statusOf(kind,item.id)
@@ -32,7 +32,7 @@
     $('missingMode').setAttribute('aria-pressed',String(mode===''));
     $('batchHint').textContent=mode==='own'
       ?kind==='equipment'?'勾选表示持有，取消勾选表示未持有。':'勾选表示持有。已持有的条目保留原有的计算设置。'
-      :mode==='skip'?'勾选后仍然持有，但不参与计算。取消勾选可恢复参与。'
+      :mode==='skip'?'这里只修改手动禁用。羁绊自动排除请在图鉴的「羁绊筛选」中调整。'
       :'勾选后设为未持有。取消勾选后持有并参与计算。';
     $('changesOnly').checked=false;
     renderBatch();
@@ -57,16 +57,17 @@
     $('batchSave').disabled=!changes.size;
   }
   function statusText(entry){
-    const names={'':'未持有',use:kind==='equipment'?'持有':'参与计算',skip:'不参与计算'};
+    const names={'':'未持有',use:kind==='equipment'?'持有':'未手动禁用',skip:'手动禁用'};
     return names[entry.state]+(changes.has(entry.id)?' → '+names[draft(entry)]:'');
   }
   function renderBatch(){
     const query=$('batchQuery').value.trim().toLowerCase();
     const cls=$('batchClass').value,stars=$('batchRarity').value;
+    const filter=['全部状态','持有','未持有','参与计算','不参与计算'][$('batchStatus').selectedIndex];
     visible=entries.filter(({item,id,state})=>
       mashForms.matches(item,query) &&
       (!cls||classKey(item.cls)===cls) && (!stars||item.rarity===Number(stars)) &&
-      matchesStatus(state,$('batchStatus').value) &&
+      matchesStatus(state,filter) &&
       (mode!=='skip'||state||changes.has(id)) &&
       (!$('changesOnly').checked||changes.has(id)));
     current=Math.min(current,Math.max(0,Math.ceil(visible.length/pageSize)-1));

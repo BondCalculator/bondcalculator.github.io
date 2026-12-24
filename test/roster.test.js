@@ -142,3 +142,40 @@ test('日服接受 16 级，国服拒绝跨服等级，拒绝低于当前等级�
   raw.records[0].cap=15;
   assert.throws(()=>R.validate(raw,jpCatalog));
 });
+
+test('不参与计算合并手动禁用和羁绊排除，不重复计入未持有、必带或 15 绊',()=>{
+  const rows=db.servants.filter(s=>!s.variantOf).slice(0,6);
+  const [a,b,c,d,e,f]=rows;
+  const states={[a.id]:'use',[b.id]:'skip',[c.id]:'use',[d.id]:'use',[e.id]:'use'};
+  const bonds=Object.fromEntries(rows.map(s=>[s.id,{rank:10,cap:10,points:s.bondGrowth[9]}]));
+  bonds[c.id]={rank:9,points:c.bondGrowth[8]+1};
+  const original=structuredClone(states);
+  const pool=rows.filter(s=>states[s.id]==='use').map(s=>({...s,bond15:s===e}));
+  const check=settings=>{
+    const {excludedIds,counts}=R.filterPlan(pool,bonds,[{id:d.id,locked:true}],settings);
+    const summary=R.participation(rows,states,excludedIds);
+    assert.equal(summary.available,counts.eligible);
+    assert.equal(summary.filtered,counts.excluded);
+    assert.equal(summary.missing,1);
+    assert.equal(summary.status.get(f.id),'');
+    assert.equal(summary.manual,1);
+    assert.equal(summary.status.get(d.id),'use');
+    assert.equal(summary.status.get(e.id),'use');
+    return summary;
+  };
+  assert.equal(check({full:true,between:true}).inactive,3);
+  assert.equal(check({full:true,between:false}).inactive,2);
+  assert.equal(check({full:false,between:false}).inactive,1);
+  assert.deepEqual(states,original);
+});
+test('主页和图鉴合并玛修形态，任一形态可用时不重复计为手动禁用',()=>{
+  const rows=db.servants.filter(s=>forms.key(s.id)===base);
+  for(const [a,b,excluded,actual] of [
+    ['skip','use',false,[1,0,0,0]],['use','skip',true,[0,0,1,0]],
+    ['skip','skip',false,[0,1,0,0]],['','skip',false,[0,1,0,0]],
+    ['','',false,[0,0,0,1]],['use','use',true,[0,0,1,0]]
+  ]){
+    const {available,manual,filtered,missing}=R.participation(rows,{[base]:a,[five]:b},new Set(excluded?[base]:[]));
+    assert.deepEqual([available,manual,filtered,missing],actual);
+  }
+});
